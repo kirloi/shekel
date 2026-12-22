@@ -13,7 +13,7 @@ struct DestinationFields: View {
                 Choice(value: false, title: large ? "Make new files" : "New files", symbol: "doc.badge.plus",
                        caption: "Originals stay"),
                 Choice(value: true, title: large ? "Replace originals" : "Replace", symbol: "arrow.triangle.2.circlepath",
-                       caption: "Originals go to the Trash"),
+                       caption: "Overwrites the originals"),
             ], columns: 2, large: large, selection: Binding(
                 get: { store.saveMode == .replace },
                 set: { store.saveMode = $0 ? .replace : .beside }))

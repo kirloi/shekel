@@ -65,6 +65,9 @@ struct CompareView: View {
     @State private var zoom: Double?
     @State private var pan = CGSize.zero
     @State private var dragStart: CGSize?
+    /// When the line started to sweep, and whether the result is still to be revealed.
+    @State private var sweepStart: Date?
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
         VStack(spacing: 0) {
@@ -74,7 +77,7 @@ struct CompareView: View {
             Divider()
             controls
         }
-        .task(id: "before \(position)") {
+        .task(id: "\(item.url.path) \(position)") {
             if length == 0 {
                 length = await Preview.length(item.url, item.kind)
                 // Films often open on black. Moving the position restarts this task.
@@ -86,8 +89,30 @@ struct CompareView: View {
         .task(id: "\(item.outcome?.url.path ?? "") \(position)") {
             guard let outcome = item.outcome, outcome.changed else { after = nil; return }
             let image = await Preview.image(outcome.url, item.kind, position: position)
-            if !Task.isCancelled { after = image }
+            guard !Task.isCancelled else { return }
+            guard sweepStart != nil, !reducesMotion else { after = image; sweepStart = nil; return }
+            after = image
+            if !isWorking { reveal() }
         }
+        .onChange(of: isWorking, initial: true) { _, working in
+            if working { sweepStart = sweepStart ?? .now }
+            else if item.outcome?.changed != true { sweepStart = nil }
+            else if after != nil, sweepStart != nil { reveal() }
+        }
+    }
+
+    private var isWorking: Bool {
+        // In a run the line moves even for a file that was ready, until the run ends.
+        if store.run?.items.contains(where: { $0 === item }) == true { return true }
+        if case .working = item.state { return true }
+        return false
+    }
+
+    /// The line comes in from the right and uncovers the result.
+    private func reveal() {
+        split = 1
+        sweepStart = nil
+        withAnimation(reducesMotion ? nil : .smooth(duration: 0.7)) { split = 0.5 }
     }
 
     @ViewBuilder private func stage(_ size: CGSize) -> some View {
@@ -97,7 +122,7 @@ struct CompareView: View {
             let line = size.width * split
             ZStack(alignment: .topLeading) {
                 picture(before, frame, offset, size)
-                if let after {
+                if let after, !isWorking {
                     // Same frame as the original even if it was resized, so details line up.
                     picture(after, frame, offset, size)
                         .background(Brand.page)
@@ -106,6 +131,7 @@ struct CompareView: View {
                         }
                     handle(size).position(x: line, y: size.height / 2)
                 }
+                if let sweepStart, isWorking, !reducesMotion { sweep(size, since: sweepStart) }
                 labels.frame(width: size.width, alignment: .top)
             }
             .coordinateSpace(.named("stage"))
@@ -125,6 +151,26 @@ struct CompareView: View {
             .offset(offset)
             .frame(width: size.width, height: size.height)
     }
+
+    /// The comparison line at work: at the real progress for video, back and forth for
+    /// files that don't say how far they are. What it hasn't reached is dimmed.
+    private func sweep(_ size: CGSize, since start: Date) -> some View {
+        TimelineView(.animation) { timeline in
+            let time = timeline.date.timeIntervalSince(start)
+            let line = size.width * (videoProgress ?? (1 - cos(time * .pi / 0.9)) / 2)
+            ZStack(alignment: .topLeading) {
+                Rectangle().fill(Brand.page.opacity(0.55))
+                    .frame(width: max(0, size.width - line)).offset(x: line)
+                Rectangle().fill(.tint).frame(width: 3).offset(x: line - 1.5)
+            }
+            .animation(videoProgress == nil ? nil : .linear(duration: 0.3), value: videoProgress)
+        }
+        .frame(width: size.width, height: size.height)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var videoProgress: Double? { if case .working(let value) = item.state { value } else { nil } }
 
     private func handle(_ size: CGSize) -> some View {
         ZStack {
@@ -148,9 +194,10 @@ struct CompareView: View {
 
     private var labels: some View {
         HStack(alignment: .top) {
-            tag("Original", item.bytes.fileSize)
+            if !item.isReplaced { tag("Original", item.bytes.fileSize) }
             Spacer()
             switch item.state {
+            case .done where isWorking: tag("Compressing…", nil)
             case .done(let outcome) where outcome.changed:
                 tag("Compressed", "\(outcome.bytes.fileSize), \(change(from: item.bytes, to: outcome.bytes))", outcome.note)
             case .done(let outcome): tag(outcome.note ?? "No change", nil)
@@ -160,7 +207,9 @@ struct CompareView: View {
                     Button("Try Again") { store.retry(item) }
                 }
             case .awaitingSend: tag("Waiting to be sent to TinyPNG", nil)
-            case .queued: tag("Waiting", nil)
+            case .idle, .queued: tag("Waiting", nil)
+            case .replaced(let outcome):
+                tag("Replaced", "\(item.bytes.fileSize) → \(outcome.bytes.fileSize), \(change(from: item.bytes, to: outcome.bytes))")
             case .working(let value): tag("Compressing…", value.map { $0.formatted(.percent.precision(.fractionLength(0))) })
             }
         }

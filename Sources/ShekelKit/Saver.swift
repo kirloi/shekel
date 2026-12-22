@@ -5,7 +5,7 @@ public enum SaveMode: String, CaseIterable, Sendable {
     case beside
     /// In a chosen folder, under a new name.
     case folder
-    /// In place of the original, which goes to the Trash.
+    /// Over the original, which is gone.
     case replace
 }
 
@@ -30,8 +30,8 @@ public struct NamePattern: Equatable, Sendable {
 }
 
 public enum Saver {
-    /// Copies a result to its destination and returns where it went. Never overwrites
-    /// a file, and never removes an original except by moving it to the Trash.
+    /// Copies a result to its destination and returns where it went. Only
+    /// `.replace` touches an original, and no mode overwrites any other file.
     public static func save(
         _ result: URL, original: URL, mode: SaveMode, folder: URL?, pattern: NamePattern = .standard
     ) throws -> URL {
@@ -51,18 +51,25 @@ public enum Saver {
             try files.copyItem(at: result, to: target)
             return target
         case .replace:
-            // The copy lands first, so a full disk fails before the original moves.
+            // The copy lands next to it first, so a full disk or a crash leaves the
+            // original whole. A link is followed: the file is replaced, not the link.
+            let original = original.resolvingSymlinksInPath(), home = original.deletingLastPathComponent()
             let landing = free(".\(name)-shekel", ext, in: home)
-            try files.copyItem(at: result, to: landing)
             do {
-                try files.trashItem(at: original, resultingItemURL: nil)
+                try files.copyItem(at: result, to: landing)
+                if ext == original.pathExtension {
+                    // Swaps the two in one step, and keeps the tags and the creation date.
+                    return try files.replaceItemAt(original, withItemAt: landing) ?? original
+                }
+                // A new format has a new name, so the original goes once the new file is there.
+                let target = free(original.deletingPathExtension().lastPathComponent, ext, in: home)
+                try files.moveItem(at: landing, to: target)
+                try files.removeItem(at: original)
+                return target
             } catch {
                 try? files.removeItem(at: landing)
                 throw error
             }
-            let target = free(name, ext, in: home)
-            try files.moveItem(at: landing, to: target)
-            return target
         }
     }
 

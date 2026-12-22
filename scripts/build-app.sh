@@ -25,6 +25,17 @@ cp Assets/icon.png "$CONTENTS/Resources/Logo.png"
 swift scripts/make-icon.swift Assets/mark.png .build/Shekel.iconset
 iconutil -c icns .build/Shekel.iconset -o "$CONTENTS/Resources/AppIcon.icns"
 
+# macOS paints alerts, selections and focus rings in the app's accent colour only when
+# it comes from a compiled asset catalogue.
+COLOR=".build/Accent.xcassets/AccentColor.colorset"
+mkdir -p "$COLOR"
+cat > "$COLOR/Contents.json" <<JSON
+{"colors":[{"idiom":"universal","color":{"color-space":"srgb","components":{"red":"0xE6","green":"0x2B","blue":"0x21","alpha":"1.000"}}}],"info":{"author":"xcode","version":1}}
+JSON
+xcrun actool .build/Accent.xcassets --compile "$CONTENTS/Resources" --platform macosx \
+  --minimum-deployment-target 14.0 --accent-color AccentColor \
+  --output-partial-info-plist .build/accent.plist >/dev/null
+
 cat > "$CONTENTS/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -33,6 +44,7 @@ cat > "$CONTENTS/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>io.github.kirloi.shekel</string>
   <key>CFBundleExecutable</key><string>Shekel</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>NSAccentColorName</key><string>AccentColor</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$BUILD</string>

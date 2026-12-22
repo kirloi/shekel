@@ -28,7 +28,7 @@ struct MainView: View {
             }
         }
         .inspector(isPresented: $store.showsInspector) {
-            Inspector().inspectorColumnWidth(min: 300, ideal: 320, max: 380)
+            Inspector().disabled(store.run != nil).inspectorColumnWidth(min: 300, ideal: 320, max: 380)
                 .toolbar { if store.showsInspector { sidebarButtons } }
         }
         .toolbar {
@@ -46,10 +46,10 @@ struct MainView: View {
         } isTargeted: { isTargeted = $0 }
         .sheet(isPresented: $store.showsWelcome) { WelcomeSheet(store: store) }
         .alert("Replace the originals?", isPresented: $store.confirmingReplace) {
-            Button("Replace \(store.unsaved.count)", role: .destructive) { store.saveAll() }
+            Button("Replace \(store.pending.count)", role: .destructive) { store.startRun() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The compressed files take their place, and the originals go to the Trash.")
+            Text("The compressed files overwrite them, and that can’t be undone. You can still cancel while they are being compressed.")
         }
         .alert("Shekel \(updates.available ?? "") is available", isPresented: Binding(
             get: { updates.available != nil }, set: { if !$0 { updates.available = nil } })
@@ -101,7 +101,7 @@ struct EmptyState: View {
                     .accessibilityHidden(true)
             }
             Text("Drop images, PDFs and videos here").font(.title.weight(.semibold))
-            Text("Nothing is written until you save. Files stay on this Mac unless you choose TinyPNG.")
+            Text("Nothing is written until you press Compress. Files stay on this Mac unless you choose TinyPNG.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button("Choose Files…") { store.chooseFiles() }
@@ -128,10 +128,10 @@ struct FileList: View {
         List(store.items, selection: $store.selection) { item in
             FileRow(item: item).contextMenu {
                 Button("Show Original in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
-                Button("Remove from List") { store.remove(item) }
+                Button("Remove from List") { store.remove(item) }.disabled(store.run != nil)
             }
         }
-        .onDeleteCommand { if let item = store.selected { store.remove(item) } }
+        .onDeleteCommand { if store.run == nil, let item = store.selected { store.remove(item) } }
     }
 }
 
@@ -177,12 +177,19 @@ struct FileRow: View {
         case .done(let outcome): Text(outcome.note ?? item.bytes.fileSize)
         case .failed(let reason): Text(reason)
         case .awaitingSend: Text("\(item.bytes.fileSize), not sent")
-        case .queued, .working: Text(item.bytes.fileSize)
+        case .replaced(let outcome): Text("\(item.bytes.fileSize) → \(outcome.bytes.fileSize)")
+        case .idle, .queued, .working: Text(item.bytes.fileSize)
         }
     }
 
     @ViewBuilder private var trailing: some View {
         switch item.state {
+        case .idle: EmptyView()
+        case .replaced(let outcome):
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(change(from: item.bytes, to: outcome.bytes)).monospacedDigit().font(.body.weight(.semibold))
+                Text("Replaced").font(.caption).foregroundStyle(.secondary)
+            }
         case .queued: Image(systemName: "clock").foregroundStyle(.tertiary).accessibilityLabel("Waiting")
         case .awaitingSend: Image(systemName: "icloud.and.arrow.up").foregroundStyle(.secondary).accessibilityLabel("Not sent")
         case .working(let value?): ProgressView(value: value).progressViewStyle(.circular).controlSize(.small)
@@ -203,38 +210,88 @@ struct SummaryBar: View {
     @Environment(Store.self) private var store
 
     var body: some View {
-        let done = store.items.filter { $0.outcome != nil }
-        let before = done.reduce(Int64(0)) { $0 + $1.bytes }
-        let after = done.reduce(Int64(0)) { $0 + ($1.outcome?.bytes ?? 0) }
-        HStack(spacing: 12) {
+        Group {
+            if let run = store.run { RunProgress(run: run) } else { overview }
+        }
+        .frame(minHeight: 36)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Brand.card)
+    }
+
+    private var overview: some View {
+        let sizes = store.items.compactMap(\.sizes), complete = sizes.count == store.items.count
+        let before = store.items.reduce(Int64(0)) { $0 + $1.bytes }
+        let after = sizes.reduce(Int64(0)) { $0 + $1.after }
+        let count = "\(store.items.count) \(store.items.count == 1 ? "file" : "files")"
+        return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 1) {
-                if !done.isEmpty { Text("\(before.fileSize) → \(after.fileSize)").monospacedDigit() }
-                Text("\(done.count) of \(store.items.count) files").font(.caption).foregroundStyle(.secondary)
-                    .fixedSize()
+                Text(complete ? "\(before.fileSize) → \(after.fileSize)" : before.fileSize).monospacedDigit()
+                Text(store.summary ?? count).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            if before > 0 {
+            // Only for the whole list: one file's saving would pass for everyone's.
+            if complete, before > 0 {
                 Text(change(from: before, to: after))
                     .font(.title.weight(.bold)).monospacedDigit().foregroundStyle(.tint)
             }
             Spacer()
-            if store.isBusy { ProgressView().controlSize(.small) }
             if !store.awaitingSend.isEmpty {
                 Button("Send \(store.awaitingSend.count) to TinyPNG", systemImage: "icloud.and.arrow.up") { store.sendToTinyPNG() }
                     .buttonStyle(QuietButtonStyle())
                     .fixedSize()
                     .help("Uploads these images to TinyPNG and uses this month’s free compressions")
             }
-            Button(saveTitle, systemImage: "square.and.arrow.down") { store.requestSave() }
+            if store.pending.isEmpty, store.awaitingSend.isEmpty {
+                Button("Clear List", systemImage: "xmark") { store.clear() }.buttonStyle(QuietButtonStyle()).fixedSize()
+            }
+            Button(title, systemImage: "arrow.down.right.and.arrow.up.left") { store.requestRun() }
                 .buttonStyle(ProminentButtonStyle())
-                .disabled(store.unsaved.isEmpty)
+                .fixedSize()
+                .disabled(store.pending.isEmpty)
+                .help(store.saveMode == .replace
+                    ? "Compresses the files and overwrites the originals" : "Compresses the files and saves them as new ones")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(Brand.card)
     }
 
-    private var saveTitle: String {
-        let verb = store.saveMode == .replace ? "Replace" : "Save"
-        return store.unsaved.isEmpty ? verb : "\(verb) \(store.unsaved.count)"
+    private var title: String {
+        let verb = store.saveMode == .replace ? "Compress and Replace" : "Compress"
+        return store.pending.isEmpty ? verb : "\(verb) \(store.pending.count)"
+    }
+}
+
+/// Takes the bar's place while the main button's work runs.
+struct RunProgress: View {
+    @Environment(Store.self) private var store
+    let run: Store.Run
+
+    var body: some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(run.isSaving
+                        ? (store.saveMode == .replace ? "Replacing…" : "Saving…")
+                        : run.items.count == 1 ? "Compressing…"
+                        : "Compressing \(min(run.finished + 1, run.items.count)) of \(run.items.count)…")
+                    Spacer()
+                    Text(run.progress.formatted(.percent.precision(.fractionLength(0))))
+                        .foregroundStyle(.secondary).monospacedDigit()
+                }
+                .font(.callout)
+                GeometryReader { geometry in
+                    Capsule().fill(Brand.tile)
+                    Capsule().fill(Brand.redFill)
+                        .frame(width: max(6, geometry.size.width * run.progress))
+                        .animation(.linear(duration: 0.15), value: run.progress)
+                }
+                .frame(height: 6)
+                .accessibilityElement()
+                .accessibilityLabel("Progress")
+                .accessibilityValue(run.progress.formatted(.percent.precision(.fractionLength(0))))
+            }
+            Button("Cancel") { store.cancelRun() }
+                .buttonStyle(QuietButtonStyle())
+                .keyboardShortcut(.cancelAction)
+                .fixedSize()
+        }
     }
 }

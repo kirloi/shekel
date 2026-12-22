@@ -186,6 +186,43 @@ import Testing
         #expect(saved.path == original.path)
         #expect(saved.fileBytes == result.fileBytes)
     }
+
+    @Test func replaceLeavesNothingElse() throws {
+        let folder = try Samples.folder(), home = folder.appending(path: "home"), files = FileManager.default
+        try files.createDirectory(at: home, withIntermediateDirectories: true)
+        let original = home.appending(path: "photo.png"), result = folder.appending(path: "r.jpg")
+        Samples.write(Samples.picture(30, 20), .png, to: original)
+        Samples.write(Samples.picture(30, 20), .jpeg, to: result)
+        // Another file already has the new name: it isn't touched.
+        try Data(count: 7).write(to: home.appending(path: "photo.jpg"))
+        let saved = try Saver.save(result, original: original, mode: .replace, folder: nil)
+        #expect(saved.lastPathComponent == "photo 2.jpg" && saved.fileBytes == result.fileBytes)
+        #expect(home.appending(path: "photo.jpg").fileBytes == 7)
+        #expect(try Set(files.contentsOfDirectory(atPath: home.path)) == ["photo.jpg", "photo 2.jpg"])
+    }
+
+    @Test func failedReplaceKeepsTheOriginal() throws {
+        let folder = try Samples.folder(), home = folder.appending(path: "home"), files = FileManager.default
+        try files.createDirectory(at: home, withIntermediateDirectories: true)
+        let original = home.appending(path: "photo.png")
+        try Data(count: 100).write(to: original)
+        #expect(throws: (any Error).self) {
+            try Saver.save(folder.appending(path: "missing.png"), original: original, mode: .replace, folder: nil)
+        }
+        #expect(original.fileBytes == 100)
+        #expect(try files.contentsOfDirectory(atPath: home.path) == ["photo.png"])
+    }
+
+    @Test func replaceFollowsLinks() throws {
+        let folder = try Samples.folder(), files = FileManager.default
+        let real = folder.appending(path: "real.png"), link = folder.appending(path: "link.png"), result = folder.appending(path: "r.png")
+        try Data(count: 100).write(to: real)
+        try Data(count: 10).write(to: result)
+        try files.createSymbolicLink(at: link, withDestinationURL: real)
+        _ = try Saver.save(result, original: link, mode: .replace, folder: nil)
+        #expect(real.fileBytes == 10)
+        #expect(try files.destinationOfSymbolicLink(atPath: link.path) == real.path)
+    }
 }
 
 @Suite struct ResizeTests {

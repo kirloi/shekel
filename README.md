@@ -57,8 +57,8 @@ well compressed have less to give.</sub></p>
 - **Let it work alone.** Pick a folder, and anything you drop there gets smaller by itself.
 - **Start from a preset.** Balanced, Web, Email or Lossless, or save your own.
 - **Change format or size on the way.** Turn a PNG into a WebP, or cap photos at 2000&nbsp;px.
-- **Replace the originals or keep both.** Replaced files go to the Trash, so you can
-  get them back.
+- **Replace the originals or keep both.** Shekel asks before it overwrites anything, and
+  you can cancel while it works.
 - **Light or dark.** Or whatever your Mac is doing.
 
 ## Your files stay yours

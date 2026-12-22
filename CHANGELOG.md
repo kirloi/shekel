@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.3.0] - 2026-12-22
+
+- The main button now does the work. Adding files compresses only the selected one, to
+  compare; Compress does them all, with a progress bar and Cancel. Files are written only
+  after everything is compressed, so cancelling before that leaves the originals as they were.
+- Replace overwrites the originals, and nothing goes to the Trash. Shekel still asks
+  first, because it can't be undone. A file that changed after you added it is left alone.
+- A line sweeps across the picture while it is compressed, then uncovers the result.
+- The result shows in the window instead of an alert, and alerts use Shekel's red.
+
 ## [1.2.0] - 2026-12-22
 
 - Right-click files in Finder and choose Compress with Shekel.

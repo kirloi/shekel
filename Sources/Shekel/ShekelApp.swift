@@ -71,9 +71,9 @@ struct AppCommands: Commands {
             Button("Add Files…") { store.chooseFiles() }.keyboardShortcut("o")
         }
         CommandGroup(replacing: .saveItem) {
-            Button("Save All") { store.requestSave() }
+            Button("Compress All") { store.requestRun() }
                 .keyboardShortcut("s")
-                .disabled(store.unsaved.isEmpty)
+                .disabled(store.pending.isEmpty || store.run != nil)
         }
         CommandGroup(before: .toolbar) {
             AppearancePicker(store: store).pickerStyle(.inline)
@@ -82,7 +82,7 @@ struct AppCommands: Commands {
         CommandGroup(after: .pasteboard) {
             Button("Clear List") { store.clear() }
                 .keyboardShortcut(.delete, modifiers: [.command, .shift])
-                .disabled(store.items.isEmpty)
+                .disabled(store.items.isEmpty || store.run != nil)
         }
     }
 }
