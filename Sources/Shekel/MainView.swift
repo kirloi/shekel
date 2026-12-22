@@ -3,8 +3,8 @@ import SwiftUI
 
 struct MainView: View {
     @Environment(Store.self) private var store
-    @State private var showsInspector = true
     @State private var isTargeted = false
+    @Bindable private var updates = Updates.shared
 
     var body: some View {
         @Bindable var store = store
@@ -27,8 +27,9 @@ struct MainView: View {
                 }
             }
         }
-        .inspector(isPresented: $showsInspector) {
+        .inspector(isPresented: $store.showsInspector) {
             Inspector().inspectorColumnWidth(min: 300, ideal: 320, max: 380)
+                .toolbar { if store.showsInspector { sidebarButtons } }
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -37,21 +38,7 @@ struct MainView: View {
                 }
                 .help("Add files or folders")
             }
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    AppearancePicker(store: store).pickerStyle(.inline).labelsHidden()
-                } label: {
-                    Label("Appearance", systemImage: store.appearance.symbol)
-                }
-                .help("Light, dark or the same as the Mac")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                SettingsLink { Label("Options", systemImage: "gearshape") }.help("Options: appearance and TinyPNG key")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button("Sidebar", systemImage: "sidebar.trailing") { showsInspector.toggle() }
-                    .help("Show or hide the compression settings")
-            }
+            if !store.showsInspector { sidebarButtons }
         }
         .dropDestination(for: URL.self) { urls, _ in
             store.add(urls)
@@ -64,10 +51,40 @@ struct MainView: View {
         } message: {
             Text("The compressed files take their place, and the originals go to the Trash.")
         }
+        .alert("Shekel \(updates.available ?? "") is available", isPresented: Binding(
+            get: { updates.available != nil }, set: { if !$0 { updates.available = nil } })
+        ) {
+            Button("Download") { NSWorkspace.shared.open(UpdateCheck.page) }
+            Button("Later", role: .cancel) {}
+        } message: {
+            Text("The download page opens in your browser.")
+        }
         .alert("Shekel", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
             Button("OK") {}
         } message: {
             Text(store.message ?? "")
+        }
+    }
+
+    /// Above the sidebar while it is open, beside Add Files when it isn't.
+    @ToolbarContentBuilder private var sidebarButtons: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Menu {
+                AppearancePicker(store: store).pickerStyle(.inline).labelsHidden()
+            } label: {
+                Label("Appearance", systemImage: store.appearance.symbol)
+            }
+            .help("Light, dark or the same as the Mac")
+        }
+        ToolbarItem(placement: .primaryAction) {
+            SettingsLink { Label("Options", systemImage: "gearshape") }
+                .help("Options: appearance, watched folder, updates and TinyPNG key")
+        }
+        // Keeps the button at the window's edge, where it is with the sidebar closed.
+        if store.showsInspector { ToolbarItem(placement: .primaryAction) { Spacer() } }
+        ToolbarItem(placement: .primaryAction) {
+            Button("Sidebar", systemImage: "sidebar.trailing") { store.showsInspector.toggle() }
+                .help("Show or hide the compression settings")
         }
     }
 }

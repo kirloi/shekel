@@ -53,6 +53,16 @@ cat > "$CONTENTS/Info.plist" <<PLIST
       <string>public.folder</string>
     </array>
   </dict></array>
+  <key>NSServices</key><array><dict>
+    <key>NSMenuItem</key><dict><key>default</key><string>Compress with Shekel</string></dict>
+    <key>NSMessage</key><string>compressFiles</string>
+    <key>NSPortName</key><string>Shekel</string>
+    <key>NSRequiredContext</key><dict/>
+    <key>NSSendFileTypes</key><array>
+      <string>public.image</string><string>com.adobe.pdf</string><string>public.movie</string>
+      <string>org.matroska.mkv</string><string>org.webmproject.webm</string><string>public.folder</string>
+    </array>
+  </dict></array>
 </dict></plist>
 PLIST
 

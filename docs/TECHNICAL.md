@@ -36,10 +36,22 @@ rotated WebP files, also cost 2, because they are sent as PNG or JPEG.
 TinyPNG reports the count per key. If your account has several keys, Shekel can't
 see what the others have used.
 
+## Finder and the watched folder
+
+Compress with Shekel is a macOS service. If it isn't in the right-click menu, look under
+Services or Quick Actions, or turn it on in System Settings, Keyboard, Keyboard Shortcuts,
+Services.
+
+The watched folder works while Shekel is open, even with its window closed. Files that
+were there before are left alone, and so are folders inside it. Files that arrive while
+Shekel is closed are compressed the next time it opens. Originals never move, nothing is
+sent to TinyPNG, and a file that can't get smaller is copied as it is.
+
 ## Privacy
 
-- The only server Shekel talks to is `api.tinify.com`, and only if you add a TinyPNG
-  key. Images go there when you press Send, without their metadata (place, date,
+- Shekel talks to two servers, and to neither unless you ask. `api.github.com` is asked
+  for the latest version number once a day if you turn on update notices, or when you
+  choose Check for Updates. `api.tinify.com` is used only if you add a TinyPNG key. Images go there when you press Send, without their metadata (place, date,
   camera). TinyPNG says it keeps the result for 8 hours.
 - The key is in the macOS Keychain, on this Mac only. It isn't synced to iCloud.
 - Working copies live in a private temporary folder, emptied when you quit, or at

@@ -24,14 +24,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // `swift run` has no bundle, and without this it would have no Dock icon or menu.
         if Bundle.main.bundleIdentifier == nil { NSApp.setActivationPolicy(.regular) }
-        MainActor.assumeIsolated { Store.shared.applyAppearance() }
+        MainActor.assumeIsolated {
+            Store.shared.applyAppearance()
+            FolderWatch.shared.resume()
+            Updates.shared.checkIfDue()
+        }
+        NSApp.servicesProvider = self
+    }
+
+    /// “Compress with Shekel” in Finder's right-click menu; declared in Info.plist.
+    @objc func compressFiles(_ pasteboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
+        let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        MainActor.assumeIsolated {
+            Store.shared.add(urls)
+            NSApp.activate()
+            NSApp.windows.first { $0.identifier?.rawValue == "main" }?.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        MainActor.assumeIsolated { Updates.shared.checkIfDue() }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         MainActor.assumeIsolated { Store.shared.add(urls) }
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    /// Watching a folder goes on with the window closed.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        MainActor.assumeIsolated { !FolderWatch.shared.isOn }
+    }
 
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated { Store.shared.removeWorkFolder() }
@@ -42,6 +64,9 @@ struct AppCommands: Commands {
     let store: Store
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") { Updates.shared.check(answers: true) }
+        }
         CommandGroup(replacing: .newItem) {
             Button("Add Files…") { store.chooseFiles() }.keyboardShortcut("o")
         }

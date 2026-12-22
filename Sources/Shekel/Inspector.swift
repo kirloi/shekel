@@ -233,11 +233,37 @@ struct TinyPNGUsage: View {
 struct SettingsView: View {
     @Environment(Store.self) private var store
     @State private var key = ""
+    private let watch = FolderWatch.shared
+    @Bindable private var updates = Updates.shared
 
     var body: some View {
         Form {
             Section("Appearance") {
                 AppearancePicker(store: store).pickerStyle(.segmented).labelsHidden()
+            }
+            Section {
+                LabeledContent("Folder") {
+                    HStack {
+                        if let folder = watch.folder {
+                            Text(folder.lastPathComponent).lineLimit(1).truncationMode(.middle).help(folder.path)
+                            Button("Stop") { watch.stop() }.help("Stop watching this folder")
+                        }
+                        Button(watch.isOn ? "Change…" : "Choose Folder…") { watch.choose() }
+                    }
+                }
+                if let status = watch.status { Text(status).font(.caption).foregroundStyle(.secondary) }
+            } header: {
+                Text("Watched folder")
+            } footer: {
+                note("While Shekel is open, new files in this folder are compressed on this Mac with the settings in "
+                    + "the sidebar. The results go to “\(WatchedFolder.outputName)” inside it, and the originals stay.")
+            }
+            Section {
+                Toggle("Tell me about new versions", isOn: $updates.isOn)
+            } header: {
+                Text("Updates")
+            } footer: {
+                note("Asks GitHub once a day. Nothing about you or your files is sent.")
             }
             Section {
                 SecureField("API key", text: $key, prompt: Text(store.hasKey ? "Saved in the Keychain" : "TinyPNG API key"))
@@ -251,15 +277,19 @@ struct SettingsView: View {
             } header: {
                 Text("TinyPNG")
             } footer: {
-                Text("Images are uploaded only when you press Send. Each one uses 1 of the \(TinyPNG.monthlyCap) free "
+                note("Images are uploaded only when you press Send. Each one uses 1 of the \(TinyPNG.monthlyCap) free "
                     + "compressions a month, or 2 when the format changes. Shekel asks TinyPNG for the count before "
                     + "every upload and never goes past the free ones.")
-                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear { store.loadKey() }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.caption).foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

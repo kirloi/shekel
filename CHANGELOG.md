@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.0] - 2026-12-22
+
+- Right-click files in Finder and choose Compress with Shekel.
+- Watched folder: new files in a folder you choose are compressed by themselves, into
+  a folder called Compressed. Set it up in Options. It never uses TinyPNG.
+- Shekel can tell you when there is a new version. It is off until you turn it on in
+  Options, and Check for Updates is in the Shekel menu.
+- The appearance, options and sidebar buttons moved above the sidebar.
+
 ## [1.1.0] - 2026-12-22
 
 - GIF: smaller, still animated, and resizable.

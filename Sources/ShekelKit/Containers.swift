@@ -21,6 +21,13 @@ public actor Containers {
         return try await copy.value
     }
 
+    /// Removes the copy, for a file that won't be shown.
+    public func forget(_ input: URL) async {
+        if let copy = copies.removeValue(forKey: input), let url = try? await copy.value {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
     private static func convert(_ input: URL, in folder: URL) async throws -> URL {
         try FileManager.default.createDirectory(
             at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])

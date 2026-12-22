@@ -140,6 +140,7 @@ final class Store {
     }
     /// The welcome screen shows once, on the first launch.
     var showsWelcome: Bool { didSet { UserDefaults.standard.set(!showsWelcome, forKey: "welcomed") } }
+    var showsInspector = true
     var confirmingReplace = false
     var message: String?
 
@@ -152,7 +153,7 @@ final class Store {
     // Encoders use one core each, apart from oxipng; video has one hardware encoder.
     @ObservationIgnored private let fileGate = Gate(max(2, ProcessInfo.processInfo.activeProcessorCount / 2))
     @ObservationIgnored private let videoGate = Gate(1)
-    @ObservationIgnored private let work = FileManager.default.temporaryDirectory
+    @ObservationIgnored let work = FileManager.default.temporaryDirectory
         .appending(path: "\(workPrefix)\(ProcessInfo.processInfo.processIdentifier)")
     private static let workPrefix = "Shekel-work-"
 
