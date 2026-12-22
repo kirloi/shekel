@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/kirloi/shekel/releases/latest"><strong>Download Shekel for Mac</strong></a><br>
-  <sub>Free and open source. For Apple silicon, macOS 14 or later.</sub>
+  <sub>Free and open source. For Apple silicon and Intel, macOS 14 or later.</sub>
 </p>
 
 <p align="center">
@@ -40,8 +40,8 @@ The pictures inside get lighter. The text stays sharp, and the links still work.
 
 ## Videos too
 
-Phone clips, screen recordings, showreels. Drop in an MP4 or MOV and your Mac’s own
-video chip does the heavy lifting.
+Phone clips, screen recordings, showreels. Drop in an MP4, MOV, MKV or WebM and your
+Mac’s own video chip does the heavy lifting.
 
 <p align="center">
   <img src="Assets/screenshots/video.png" width="900" alt="A video made smaller in Shekel, in dark mode">
@@ -52,7 +52,7 @@ well compressed have less to give.</sub></p>
 
 ## Made to stay out of your way
 
-- **Drop in everything at once.** Photos, PDFs, videos, whole folders.
+- **Drop in everything at once.** Photos, GIFs, SVGs, PDFs, videos, whole folders.
 - **Start from a preset.** Balanced, Web, Email or Lossless, or save your own.
 - **Change format or size on the way.** Turn a PNG into a WebP, or cap photos at 2000&nbsp;px.
 - **Replace the originals or keep both.** Replaced files go to the Trash, so you can
@@ -81,7 +81,7 @@ bill. Images go to TinyPNG only when you press Send.
 
 ## Coming later
 
-A Windows version, Intel Macs, SVG and GIF, and more video formats.
+A Windows version.
 
 Found a bug, or missing something? [Open an issue](https://github.com/kirloi/shekel/issues).
 
@@ -89,5 +89,5 @@ Found a bug, or missing something? [Open an issue](https://github.com/kirloi/she
 
 <sub>Curious how it works, or want to build it yourself? Read the
 [technical notes](docs/TECHNICAL.md). Shekel is free software under the
-[GPL-3.0](LICENSE), built on MozJPEG, libpng, libwebp, pngquant, libimagequant, oxipng
-and qpdf. It isn’t affiliated with TinyPNG or Tinify.</sub>
+[GPL-3.0](LICENSE), built on MozJPEG, libpng, libwebp, pngquant, libimagequant, oxipng,
+gifsicle, SVGO, FFmpeg and qpdf. It isn’t affiliated with TinyPNG or Tinify.</sub>

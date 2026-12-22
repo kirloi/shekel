@@ -8,8 +8,10 @@ in the [README](../README.md).
 | Kind | Reads | How it shrinks it |
 |---|---|---|
 | Images | JPEG, PNG, WebP, AVIF, HEIC, TIFF, BMP | MozJPEG, pngquant and oxipng, libwebp, and macOS's own AVIF and HEIC encoders. Or TinyPNG |
+| Animation | GIF | gifsicle, slightly lossy unless you choose Lossless |
+| Drawing | SVG | SVGO, in macOS's own JavaScript engine with no access to files or network. The result is drawn and compared with the original; if it differs, only comments and editor leftovers are removed |
 | PDF | PDF | Re-encodes the images inside. Text, links, bookmarks and forms are copied untouched |
-| Video | MP4, M4V, MOV | HEVC or H.264 on the Mac's hardware encoder, at constant quality |
+| Video | MP4, M4V, MOV, MKV, WebM | HEVC or H.264 on the Mac's hardware encoder, at constant quality on Apple silicon and at a target bitrate on Intel. FFmpeg first moves MKV and WebM into MP4; subtitles and extra audio tracks are left behind |
 
 - **Automatic quality** tries several qualities on each image and keeps the lowest
   one that still looks the same, by comparing the worst 5% of the picture (SSIM).
@@ -49,7 +51,8 @@ see what the others have used.
 
 ## Build it
 
-You need an Apple silicon Mac with macOS 14 or later, Xcode, and CMake
+The app runs on Apple silicon and Intel. To build it you need an Apple silicon Mac with
+macOS 14 or later, Xcode, and CMake
 (`brew install cmake`).
 
 ```sh

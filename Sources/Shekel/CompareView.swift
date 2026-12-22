@@ -7,7 +7,9 @@ import SwiftUI
 enum Preview {
     static func image(_ url: URL, _ kind: MediaKind, position: Double) async -> CGImage? {
         switch kind {
-        case .image:
+        case .svg:
+            return await Task.detached { svgPicture(url, side: 2400) }.value
+        case .image, .gif:
             return await Task.detached {
                 guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                       let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -31,7 +33,8 @@ enum Preview {
                 return page.thumbnail(of: size, for: .cropBox).cgImage(forProposedRect: nil, context: nil, hints: nil)
             }.value
         case .video:
-            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            guard let film = await Store.shared.playable(url) else { return nil }
+            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: film))
             generator.appliesPreferredTrackTransform = true
             // Exact, or the two sides would show different frames.
             generator.requestedTimeToleranceBefore = .zero
@@ -43,9 +46,9 @@ enum Preview {
     /// Last PDF page index, or the video length in seconds.
     static func length(_ url: URL, _ kind: MediaKind) async -> Double {
         switch kind {
-        case .image: 0
+        case .image, .gif, .svg: 0
         case .pdf: Double(max(0, (PDFDocument(url: url)?.pageCount ?? 1) - 1))
-        case .video: max(0, ((try? await AVURLAsset(url: url).load(.duration).seconds) ?? 0) - 0.1)
+        case .video: max(0, ((try? await AVURLAsset(url: Store.shared.playable(url) ?? url).load(.duration).seconds) ?? 0) - 0.1)
         }
     }
 }
@@ -208,7 +211,7 @@ struct CompareView: View {
     }
 
     private func pixels(_ before: CGImage, _ after: CGImage?) -> String {
-        guard item.kind != .pdf else { return "" }
+        guard item.kind != .pdf, item.kind != .svg else { return "" }
         let original = "\(before.width) × \(before.height)"
         guard let after, after.width != before.width else { return original }
         return "\(original) → \(after.width) × \(after.height)"

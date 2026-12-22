@@ -16,9 +16,23 @@ enum Toolbox {
         #endif
     }()
 
+    static let svgo = Bundle.main.url(forResource: "svgo", withExtension: "js")
+        ?? directory.deletingLastPathComponent().appending(path: "js/svgo.js")
+
     /// Runs a tool and returns its exit code. Codes outside `accepting` throw.
     @discardableResult
     static func run(_ name: String, _ arguments: [String], accepting: Set<Int32> = [0]) async throws -> Int32 {
+        try await launch(name, arguments, accepting).code
+    }
+
+    /// Runs a tool and returns what it wrote to stderr.
+    static func output(_ name: String, _ arguments: [String], accepting: Set<Int32> = [0]) async throws -> String {
+        try await launch(name, arguments, accepting).log
+    }
+
+    private static func launch(
+        _ name: String, _ arguments: [String], _ accepting: Set<Int32>
+    ) async throws -> (code: Int32, log: String) {
         let tool = directory.appending(path: name)
         guard FileManager.default.isExecutableFile(atPath: tool.path) else { throw ShekelError.missingTool(name) }
         try Task.checkCancellation()
@@ -47,12 +61,13 @@ enum Toolbox {
             if process.isRunning { process.terminate() }
         }
         try Task.checkCancellation()
+        // Lossy decoding: a file's own title can hold anything.
+        let text = (try? Data(contentsOf: log)).map { String(decoding: $0, as: UTF8.self) } ?? ""
         guard accepting.contains(code) else {
-            let text = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
             let last = text.split(separator: "\n").last.map(String.init) ?? "exit code \(code)"
             throw ShekelError.toolFailed(name, last)
         }
-        return code
+        return (code, text)
     }
 }
 

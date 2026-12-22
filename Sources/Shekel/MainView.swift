@@ -145,6 +145,8 @@ struct FileRow: View {
     private var icon: String {
         switch item.kind {
         case .image: "photo"
+        case .gif: "photo.stack"
+        case .svg: "scribble.variable"
         case .pdf: "doc"
         case .video: "film"
         }

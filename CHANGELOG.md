@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0] - 2026-12-22
+
+- GIF: smaller, still animated, and resizable.
+- SVG: tidied without changing how it looks. Names, titles and icon sheets stay.
+- MKV and WebM videos, saved as MP4. AV1 video needs a Mac with an M3 chip or newer.
+- Runs on Intel Macs too. Video there uses a target bitrate, because constant quality
+  is an Apple silicon feature.
+
 ## [1.0.2] - 2026-12-22
 
 - The sidebar shows only the options of the selected file: an image no longer shows

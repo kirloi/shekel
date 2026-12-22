@@ -56,7 +56,8 @@ struct DestinationFields: View {
     private var example: String {
         let item = store.selected ?? store.items.first
         let file = item?.url ?? URL(fileURLWithPath: "/photo.jpg")
-        let format = item?.kind == .image ? store.recipe.imageFormat?.fileExtension : nil
+        let format = item?.kind == .image ? store.recipe.imageFormat?.fileExtension
+            : ["mkv", "webm"].contains(file.pathExtension.lowercased()) ? "mp4" : nil
         let new = store.namePattern.name(for: file.deletingPathExtension().lastPathComponent)
         return "\(file.lastPathComponent) → \(new).\(format ?? file.pathExtension)"
     }

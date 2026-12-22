@@ -29,6 +29,15 @@ struct VideoEngine {
             kVTCompressionPropertyKey_Quality as String:
                 recipe.mode == .manual ? Double(recipe.quality) / 100 : automaticQuality(codec),
         ]
+        #if arch(x86_64)
+        // Constant quality is an Apple silicon feature, so Intel gets a bitrate for the
+        // picture's size, below the original's.
+        let (rate, original) = try await video.load(.nominalFrameRate, .estimatedDataRate)
+        let quality = recipe.mode == .manual ? Double(recipe.quality) / 100 : automaticQuality(codec)
+        let pixels = Double(even(size.width) * even(size.height)) * Double(rate > 0 ? rate : 30)
+        let wanted = pixels * (0.02 + 0.13 * quality * quality) * (codec == .hevc ? 1 : 1.6)
+        compression = [AVVideoAverageBitRateKey: Int(original > 0 ? min(wanted, Double(original) * 0.8) : wanted)]
+        #endif
         if hdr { compression[AVVideoProfileLevelKey] = kVTProfileLevel_HEVC_Main10_AutoLevel as String }
         var settings: [String: Any] = [
             AVVideoCodecKey: codec == .hevc ? AVVideoCodecType.hevc : .h264,

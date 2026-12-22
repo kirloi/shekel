@@ -189,7 +189,7 @@ final class Store {
         if selection == nil { selection = items.first?.id }
         if skipped > 0 {
             message = "\(skipped) \(skipped == 1 ? "file was" : "files were") skipped. "
-                + "Shekel takes JPEG, PNG, WebP, AVIF, HEIC, TIFF, PDF, MP4 and MOV."
+                + "Shekel takes JPEG, PNG, WebP, AVIF, HEIC, TIFF, GIF, SVG, PDF, MP4, MOV, MKV and WebM."
         }
     }
 
@@ -211,6 +211,7 @@ final class Store {
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = true
         panel.allowedContentTypes = [.image, .pdf, .mpeg4Movie, .quickTimeMovie, .folder]
+            + ["mkv", "webm"].compactMap { UTType(filenameExtension: $0) }
         if panel.runModal() == .OK { add(panel.urls) }
     }
 
@@ -230,7 +231,14 @@ final class Store {
     private func loadThumbnail(_ item: Item) {
         let request = QLThumbnailGenerator.Request(
             fileAt: item.url, size: CGSize(width: 40, height: 40), scale: 2, representationTypes: .thumbnail)
-        Task { item.thumbnail = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).nsImage }
+        Task {
+            item.thumbnail = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).nsImage
+            // Finder has no pictures for MKV and WebM.
+            if item.thumbnail == nil, item.kind == .video,
+               let frame = await Preview.image(item.url, .video, position: 1) {
+                item.thumbnail = NSImage(cgImage: frame, size: .zero)
+            }
+        }
     }
 
     // MARK: Compressing
@@ -356,6 +364,9 @@ final class Store {
             try? files.removeItem(at: folder)
         }
     }
+
+    /// The film itself, or a copy macOS can play.
+    func playable(_ url: URL) async -> URL? { try? await Containers.shared.playable(url, in: work) }
 
     func removeWorkFolder() { try? FileManager.default.removeItem(at: work) }
 

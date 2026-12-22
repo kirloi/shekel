@@ -16,6 +16,7 @@ struct Inspector: View {
                     presets
                     quality
                     if kinds.contains(.image) { images }
+                    if kinds.contains(.gif) { gif }
                     if kinds.contains(.pdf) { pdf }
                     if kinds.contains(.video) { video }
                     SettingsCard(title: "Save", symbol: "square.and.arrow.down") { DestinationFields(store: store) }
@@ -150,18 +151,27 @@ struct Inspector: View {
                 choices: [Choice(value: ImageFormat?.none, title: "Same")]
                     + ImageFormat.allCases.filter { !usesTinyPNG || $0 != .heic }.map { Choice(value: $0, title: $0.label) },
                 selection: $store.recipe.imageFormat)
-            FieldLabel("Reduce size, longest side in px")
-            ChoiceGrid(
-                label: "Longest side",
-                choices: [Choice(value: Int?.none, title: "Original")]
-                    + [3840, 2560, 2000, 1600, 1200, 800].map { (side: Int) in Choice(value: side, title: "\(side)") },
-                columns: 4, selection: $store.recipe.imageMaxSide)
-            hint("Larger images shrink to this. Smaller ones stay as they are, never enlarged.")
+            longestSide
             if !usesTinyPNG {
                 switchRow("Keep metadata", $store.recipe.keepMetadata)
                     .help("Camera, date and location. WebP files always go out without it.")
             }
         }
+    }
+
+    private var gif: some View {
+        SettingsCard(title: "GIF", symbol: "photo.stack") { longestSide }
+    }
+
+    @ViewBuilder private var longestSide: some View {
+        @Bindable var store = store
+        FieldLabel("Reduce size, longest side in px")
+        ChoiceGrid(
+            label: "Longest side",
+            choices: [Choice(value: Int?.none, title: "Original")]
+                + [3840, 2560, 2000, 1600, 1200, 800].map { (side: Int) in Choice(value: side, title: "\(side)") },
+            columns: 4, selection: $store.recipe.imageMaxSide)
+        hint("Larger images shrink to this. Smaller ones stay as they are, never enlarged.")
     }
 
     private func hint(_ text: String) -> some View {
@@ -183,6 +193,11 @@ struct Inspector: View {
     private var qualityHint: String {
         let hasImages = kinds.isEmpty || kinds.contains(.image)
         let hasVideo = kinds.contains(.video)
+        if kinds == [.svg] {
+            return store.recipe.mode == .lossless
+                ? "Removes leftovers from the design app and touches nothing else."
+                : "Tidies the drawing’s code. It looks the same, at any quality."
+        }
         switch store.recipe.mode {
         case .automatic:
             guard hasImages else { return "A balanced quality." }

@@ -9,15 +9,18 @@ VERSION="$(cat VERSION)"
 BUILD="$(date +%Y%m%d.%H%M%S)"
 # Built apart and swapped in at the end, so a running Shekel is never changed under its feet.
 APP=".build/stage/$BUILD/Shekel.app" CONTENTS=".build/stage/$BUILD/Shekel.app/Contents"
-[ -x Vendor/bin/shekel-pdf ] || { echo "Run scripts/build-encoders.sh first." >&2; exit 1; }
+[ -x Vendor/bin/ffmpeg ] && [ -f Vendor/js/svgo.js ] || { echo "Run scripts/build-encoders.sh first." >&2; exit 1; }
 
-swift build -c release --product Shekel
+# One app for Apple silicon and Intel.
+ARCHS=(--arch arm64 --arch x86_64)
+swift build -c release --product Shekel "${ARCHS[@]}"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources/encoders" "$CONTENTS/Resources/licenses"
-cp .build/release/Shekel "$CONTENTS/MacOS/Shekel"
+cp "$(swift build -c release "${ARCHS[@]}" --show-bin-path)/Shekel" "$CONTENTS/MacOS/Shekel"
 # Debug entries hold the paths of the machine it was built on, user name included.
 strip -S -x "$CONTENTS/MacOS/Shekel"
 cp Vendor/bin/* "$CONTENTS/Resources/encoders/"
 cp Vendor/licenses/* LICENSE "$CONTENTS/Resources/licenses/"
+cp Vendor/js/svgo.js "$CONTENTS/Resources/svgo.js"
 cp Assets/icon.png "$CONTENTS/Resources/Logo.png"
 swift scripts/make-icon.swift Assets/mark.png .build/Shekel.iconset
 iconutil -c icns .build/Shekel.iconset -o "$CONTENTS/Resources/AppIcon.icns"
@@ -45,6 +48,8 @@ cat > "$CONTENTS/Info.plist" <<PLIST
       <string>public.jpeg</string><string>public.png</string><string>org.webmproject.webp</string>
       <string>public.avif</string><string>public.heic</string><string>public.tiff</string>
       <string>com.adobe.pdf</string><string>public.mpeg-4</string><string>com.apple.quicktime-movie</string>
+      <string>com.compuserve.gif</string><string>public.svg-image</string>
+      <string>org.matroska.mkv</string><string>org.webmproject.webm</string>
       <string>public.folder</string>
     </array>
   </dict></array>

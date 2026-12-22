@@ -35,13 +35,21 @@ public enum Compressor {
             // A new format or size was asked for, so it is delivered even when larger.
             mustKeep = image.needsResize(recipe.imageMaxSide)
                 || (recipe.imageFormat != nil && recipe.imageFormat != image.format)
+        case .gif:
+            result = work.appending(path: "\(UUID().uuidString).gif")
+            mustKeep = try ImageInput(input).needsResize(recipe.imageMaxSide)
+            try await compressGIF(input, to: result, recipe: recipe)
+        case .svg:
+            result = work.appending(path: "\(UUID().uuidString).svg")
+            try await VectorEngine.compress(input, to: result, recipe: recipe)
         case .pdf:
             result = work.appending(path: "\(UUID().uuidString).pdf")
             try await compressPDF(input, to: result, recipe: recipe)
         case .video:
             let ext = input.pathExtension.lowercased() == "mov" ? "mov" : "mp4"
             result = work.appending(path: "\(UUID().uuidString).\(ext)")
-            try await VideoEngine.compress(input, to: result, recipe: recipe, progress: progress)
+            let source = try await Containers.shared.playable(input, in: results)
+            try await VideoEngine.compress(source, to: result, recipe: recipe, progress: progress)
             mustKeep = recipe.removeAudio
         }
 
@@ -53,6 +61,19 @@ public enum Compressor {
             return Outcome(url: kept, bytes: after, changed: true, note: after < before ? nil : "Larger than the original")
         }
         return Outcome(url: input, bytes: before, changed: false, note: "Already as small as it gets")
+    }
+
+    private static func compressGIF(_ input: URL, to output: URL, recipe: Recipe) async throws {
+        var options = ["-O3", "--no-warnings"]
+        switch recipe.mode {
+        case .lossless: break
+        // Past 80 the noise it adds starts to show in flat colour.
+        case .automatic: options.append("--lossy=60")
+        case .manual: options.append("--lossy=\((100 - recipe.quality) * 2)")
+        }
+        if !recipe.keepMetadata { options += ["--no-comments", "--no-names", "--no-extensions"] }
+        if let side = recipe.imageMaxSide { options += ["--resize-fit", "\(side)x\(side)"] }
+        try await Toolbox.run("gifsicle", options + [input.path, "-o", output.path])
     }
 
     private static func compressPDF(_ input: URL, to output: URL, recipe: Recipe) async throws {

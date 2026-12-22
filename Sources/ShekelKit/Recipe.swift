@@ -2,14 +2,19 @@ import Foundation
 import UniformTypeIdentifiers
 
 public enum MediaKind: String, Codable, Sendable {
-    case image, pdf, video
+    case image, gif, svg, pdf, video
 
     public init?(url: URL) {
-        guard let type = UTType(filenameExtension: url.pathExtension) else { return nil }
+        let ext = url.pathExtension.lowercased()
+        // macOS has no type of its own for these.
+        if Containers.extensions.contains(ext) { self = .video; return }
+        guard let type = UTType(filenameExtension: ext) else { return nil }
         if type.conforms(to: .pdf) { self = .pdf }
+        else if type.conforms(to: .gif) { self = .gif }
+        else if type.conforms(to: .svg), ext == "svg" { self = .svg }
         else if ImageFormat(type: type) != nil || type.conforms(to: .tiff) || type.conforms(to: .bmp) { self = .image }
         else if type.conforms(to: .mpeg4Movie) || type.conforms(to: .quickTimeMovie)
-            || url.pathExtension.lowercased() == "m4v" { self = .video }
+            || ext == "m4v" { self = .video }
         else { return nil }
     }
 }
@@ -81,6 +86,11 @@ public struct Recipe: Codable, Equatable, Sendable {
             return "tiny/\(imageFormat?.rawValue ?? "same")/\(imageMaxSide ?? 0)"
         case .image:
             return "\(base)/\(imageFormat?.rawValue ?? "same")/\(imageMaxSide ?? 0)/\(keepMetadata)"
+        case .gif:
+            return "\(base)/\(imageMaxSide ?? 0)/\(keepMetadata)"
+        case .svg:
+            // Drawings have no quality scale: either cleaned or cleaned without rounding.
+            return "\(mode == .lossless)/\(keepMetadata)"
         case .pdf:
             return "\(base)/\(pdfDPI)"
         case .video:
@@ -107,16 +117,19 @@ public enum ShekelError: LocalizedError, Equatable {
     case pdfEncrypted
     case videoLossless
     case videoFailed(String)
+    case videoCodec(String)
 
     public var errorDescription: String? {
         switch self {
         case .missingTool(let name): "The encoder “\(name)” is missing. Reinstall Shekel."
         case .toolFailed(let name, let detail): "\(name) stopped: \(detail)"
         case .unreadable: "This file can’t be read. Check that it opens in Preview."
-        case .animated: "Animated images aren’t supported yet."
+        case .animated: "Animated WebP and PNG files can’t be converted yet. GIF works."
         case .pdfSigned: "This PDF is signed, and compressing it would break the signature."
         case .pdfEncrypted: "This PDF is protected. Remove the password in Preview, then add it again."
         case .videoLossless: "Video has no lossless mode. Choose Automatic or Manual."
+        case .videoCodec("AV1"): "This Mac can’t read AV1 video. It needs an M3 chip or newer."
+        case .videoCodec(let name): "\(name) video isn’t supported. Convert it to H.264 or HEVC first."
         case .videoFailed(let detail): "The video couldn’t be encoded: \(detail)"
         }
     }
