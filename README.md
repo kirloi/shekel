@@ -1,109 +1,93 @@
 <p align="center">
-  <img src="Assets/icon.png" width="180" alt="Shekel logo">
+  <img src="Assets/icon.png" width="160" alt="Shekel logo">
 </p>
 
 <h1 align="center">Shekel</h1>
 
 <p align="center">
-  <strong>Compacting suite</strong><br>
-  Smaller images, PDFs and videos, on your Mac.<br>
-  <a href="https://github.com/kirloi/shekel/releases/latest">Download</a>
+  <strong>Your files, minus the weight.</strong><br>
+  Shrink photos, PDFs and videos on your Mac, and see the result before you save it.
 </p>
 
-A native macOS app that makes images, PDFs and videos
-smaller, with a before/after view so you can judge the result before saving it.
+<p align="center">
+  <a href="https://github.com/kirloi/shekel/releases/latest"><strong>Download Shekel for Mac</strong></a><br>
+  <sub>Free and open source. For Apple silicon, macOS 14 or later.</sub>
+</p>
 
-Drop files or folders in. Everything runs on your Mac. TinyPNG is there too, if
-you add your own API key.
+<p align="center">
+  <img src="Assets/screenshots/photo.png" width="900" alt="Shekel comparing an image before and after compression">
+</p>
 
-## What it does
+The site is slow because of one photo. The portfolio is too big to email. The video
+won’t upload. Drop them all on Shekel and get on with your day.
 
-| Kind | Reads | How it shrinks it |
-|---|---|---|
-| Images | JPEG, PNG, WebP, AVIF, HEIC, TIFF, BMP | MozJPEG, pngquant and oxipng, libwebp, and macOS's own AVIF and HEIC encoders. Or TinyPNG |
-| PDF | PDF | Re-encodes the images inside. Text, links, bookmarks and forms are copied untouched |
-| Video | MP4, M4V, MOV | HEVC or H.264 on the Mac's hardware encoder, at constant quality |
+## See it before you save it
 
-- **Automatic quality** tries several qualities on each image and keeps the lowest
-  one that still looks the same, by comparing the worst 5% of the picture (SSIM).
-  PDF and video use a fixed, balanced quality.
-- **Manual** gives you the slider, and **Lossless** keeps every pixel of JPEG, PNG
-  and PDF images.
-- Convert, resize, keep or strip metadata, and save your settings as presets.
-- Light and dark, or the same as your Mac.
-- Replace the originals or make new files, under the name and in the place you
-  choose: asked once at the first launch, then in the sidebar. Nothing is written until you press Save, and replaced
-  originals go to the Trash.
+Drag the line across the picture: the original on one side, the smaller one on the
+other. Zoom in as close as you like. If you can’t tell them apart, neither will anyone
+else.
 
-## TinyPNG, without a bill
+Shekel picks the quality for each image by itself. Prefer to decide? There’s a slider
+for that.
 
-Add your key in Settings; it is stored in the macOS Keychain. Shekel stays inside
-the 500 free compressions a month:
+## PDFs you can finally email
 
-- it asks TinyPNG for the current count before every upload (this is free);
-- it doesn't upload if the image would go past 500, or if the count is unknown;
-- images are sent only when you press Send, one at a time;
-- resizing happens on your Mac, because TinyPNG charges for it.
+The pictures inside get lighter. The text stays sharp, and the links still work.
 
-An image costs 1 compression, or 2 if the format changes. AVIF files, and resized or
-rotated WebP files, also cost 2, because they are sent as PNG or JPEG.
+<p align="center">
+  <img src="Assets/screenshots/pdf.png" width="900" alt="A PDF portfolio made smaller in Shekel">
+</p>
 
-TinyPNG reports the count per key. If your account has several keys, Shekel can't
-see what the others have used.
+## Videos too
 
-## Privacy
+Phone clips, screen recordings, showreels. Drop in an MP4 or MOV and your Mac’s own
+video chip does the heavy lifting.
 
-Your files, settings and key stay on your Mac. There are no accounts, analytics,
-crash reports or update checks.
+<p align="center">
+  <img src="Assets/screenshots/video.png" width="900" alt="A video made smaller in Shekel, in dark mode">
+</p>
 
-- The only server Shekel talks to is `api.tinify.com`, and only if you add a TinyPNG
-  key. Images go there when you press Send, without their metadata (place, date,
-  camera). TinyPNG says it keeps the result for 8 hours.
-- The key is in the macOS Keychain, on this Mac only. It isn't synced to iCloud.
-- Working copies live in a private temporary folder, emptied when you quit, or at
-  the next launch after a crash. Requests are never cached on disk.
-- Compressed images and videos leave out the place, date and camera unless you turn
-  on Keep metadata. PDFs keep their title and author. A file that couldn't be made
-  smaller isn't saved, so it keeps what it had.
-- The bundled encoders can't open network connections; the build fails if one could.
+<p align="center"><sub>These are demo files. How much you save depends on yours: files that are already
+well compressed have less to give.</sub></p>
 
-## Build it
+## Made to stay out of your way
 
-You need an Apple silicon Mac with macOS 14 or later, Xcode, and CMake
-(`brew install cmake`).
+- **Drop in everything at once.** Photos, PDFs, videos, whole folders.
+- **Start from a preset.** Balanced, Web, Email or Lossless, or save your own.
+- **Change format or size on the way.** Turn a PNG into a WebP, or cap photos at 2000&nbsp;px.
+- **Replace the originals or keep both.** Replaced files go to the Trash, so you can
+  get them back.
+- **Light or dark.** Or whatever your Mac is doing.
 
-```sh
-./scripts/build-encoders.sh   # once: builds the encoders from pinned sources
-./scripts/build-app.sh        # makes dist/Shekel.app
-swift test
-```
+## Your files stay yours
 
-`Package.swift` opens in Xcode. 
-## Download
+Everything happens on your Mac, with no account and no tracking. Nothing is uploaded
+unless you turn on TinyPNG, below. Shekel also leaves out where and when a photo was taken, unless you ask it to keep that.
 
-The [releases](https://github.com/kirloi/shekel/releases) carry a ready-made app for
-Apple silicon. It isn't signed with an Apple developer certificate, so macOS blocks
-it the first time: open it once, then go to System Settings, Privacy & Security, and
-press Open Anyway.
+## Like TinyPNG? Bring your key
 
-## How it is put together
+Add your own TinyPNG key and Shekel can use it for images. It checks your count before
+every upload and stops at the 500 free compressions a month, so there’s no surprise
+bill. Images go to TinyPNG only when you press Send.
 
-- `Sources/ShekelKit` is the engine, with no interface. `Compressor.run` takes a
-  file and a `Recipe` and returns a smaller file in a temporary folder.
-- `Sources/Shekel` is the SwiftUI app.
-- `Tools/shekel-pdf.cpp` is the PDF helper, on top of qpdf.
-- The encoders run as separate processes, so a broken file can stop an encoder
-  but not the app.
+## Get started
 
-## Not yet
+1. [Download the latest version](https://github.com/kirloi/shekel/releases/latest) and
+   move Shekel to your Applications folder.
+2. Open it. macOS will block it the first time, because the app isn’t signed with an
+   Apple developer certificate yet.
+3. Go to System Settings, Privacy & Security, and press **Open Anyway**. You only do
+   this once per version.
 
-SVG, GIF and other animated images, MKV and WebM, Intel Macs, and Windows. Signed
-and password-protected PDFs are refused, because rewriting would break them.
+## Coming later
 
-## Licence
+A Windows version, Intel Macs, SVG and GIF, and more video formats.
 
-GPL-3.0. The bundled tools keep their own licences, included in the app under
-`Contents/Resources/licenses`: MozJPEG, libpng, libwebp, pngquant and
-libimagequant, oxipng, and qpdf.
+Found a bug, or missing something? [Open an issue](https://github.com/kirloi/shekel/issues).
 
-Shekel isn't affiliated with TinyPNG or Tinify.
+---
+
+<sub>Curious how it works, or want to build it yourself? Read the
+[technical notes](docs/TECHNICAL.md). Shekel is free software under the
+[GPL-3.0](LICENSE), built on MozJPEG, libpng, libwebp, pngquant, libimagequant, oxipng
+and qpdf. It isn’t affiliated with TinyPNG or Tinify.</sub>

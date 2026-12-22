@@ -44,8 +44,9 @@ struct Inspector: View {
         }
     }
 
-    /// Only the kinds in the list, so a batch of photos never shows video options.
-    private var kinds: Set<MediaKind> { Set(store.items.map(\.kind)) }
+    /// Only the selected file's kind, so a photo never shows video options. With nothing
+    /// selected, every kind in the list.
+    private var kinds: Set<MediaKind> { store.selected.map { [$0.kind] } ?? Set(store.items.map(\.kind)) }
 
     private var pdf: some View {
         @Bindable var store = store

@@ -1,0 +1,70 @@
+# Technical notes
+
+How Shekel works, for anyone who wants the details or the source. The short version is
+in the [README](../README.md).
+
+## Formats and encoders
+
+| Kind | Reads | How it shrinks it |
+|---|---|---|
+| Images | JPEG, PNG, WebP, AVIF, HEIC, TIFF, BMP | MozJPEG, pngquant and oxipng, libwebp, and macOS's own AVIF and HEIC encoders. Or TinyPNG |
+| PDF | PDF | Re-encodes the images inside. Text, links, bookmarks and forms are copied untouched |
+| Video | MP4, M4V, MOV | HEVC or H.264 on the Mac's hardware encoder, at constant quality |
+
+- **Automatic quality** tries several qualities on each image and keeps the lowest
+  one that still looks the same, by comparing the worst 5% of the picture (SSIM).
+  PDF and video use a fixed, balanced quality.
+- **Lossless** keeps every pixel of JPEG, PNG and PDF images.
+
+Signed and password-protected PDFs are refused, because rewriting would break them.
+
+## TinyPNG
+
+Add your key in Settings; it is stored in the macOS Keychain. Shekel stays inside
+the 500 free compressions a month:
+
+- it asks TinyPNG for the current count before every upload (this is free);
+- it doesn't upload if the image would go past 500, or if the count is unknown;
+- images are sent only when you press Send, one at a time;
+- resizing happens on your Mac, because TinyPNG charges for it.
+
+An image costs 1 compression, or 2 if the format changes. AVIF files, and resized or
+rotated WebP files, also cost 2, because they are sent as PNG or JPEG.
+
+TinyPNG reports the count per key. If your account has several keys, Shekel can't
+see what the others have used.
+
+## Privacy
+
+- The only server Shekel talks to is `api.tinify.com`, and only if you add a TinyPNG
+  key. Images go there when you press Send, without their metadata (place, date,
+  camera). TinyPNG says it keeps the result for 8 hours.
+- The key is in the macOS Keychain, on this Mac only. It isn't synced to iCloud.
+- Working copies live in a private temporary folder, emptied when you quit, or at
+  the next launch after a crash. Requests are never cached on disk.
+- Compressed images and videos leave out the place, date and camera unless you turn
+  on Keep metadata. PDFs keep their title and author. A file that couldn't be made
+  smaller isn't saved, so it keeps what it had.
+- The bundled encoders can't open network connections; the build fails if one could.
+
+## Build it
+
+You need an Apple silicon Mac with macOS 14 or later, Xcode, and CMake
+(`brew install cmake`).
+
+```sh
+./scripts/build-encoders.sh   # once: builds the encoders from pinned sources
+./scripts/build-app.sh        # makes dist/Shekel.app
+swift test
+```
+
+`Package.swift` opens in Xcode.
+
+## How it is put together
+
+- `Sources/ShekelKit` is the engine, with no interface. `Compressor.run` takes a
+  file and a `Recipe` and returns a smaller file in a temporary folder.
+- `Sources/Shekel` is the SwiftUI app.
+- `Tools/shekel-pdf.cpp` is the PDF helper, on top of qpdf.
+- The encoders run as separate processes, so a broken file can stop an encoder
+  but not the app.

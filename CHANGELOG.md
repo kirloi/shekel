@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2] - 2026-12-22
+
+- The sidebar shows only the options of the selected file: an image no longer shows
+  PDF and video options when the list has those too.
+- The file name example follows the selected file too.
+- A new README, with screenshots. The technical details moved to `docs/TECHNICAL.md`.
+
 ## [1.0.1] - 2026-12-22
 
 - The logo with margins, on the start and welcome screens and in the README.
