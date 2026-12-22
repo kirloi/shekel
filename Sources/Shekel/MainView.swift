@@ -79,9 +79,8 @@ struct EmptyState: View {
     var body: some View {
         VStack(spacing: 14) {
             // Missing only under `swift run`, which has no app bundle.
-            if let mark = NSImage(named: "Mark") {
-                Image(nsImage: mark).resizable().scaledToFit().frame(width: 112, height: 112)
-                    .padding(.bottom, 6)
+            if let logo = NSImage(named: "Logo") {
+                Image(nsImage: logo).resizable().scaledToFit().frame(width: 144, height: 144)
                     .accessibilityHidden(true)
             }
             Text("Drop images, PDFs and videos here").font(.title.weight(.semibold))

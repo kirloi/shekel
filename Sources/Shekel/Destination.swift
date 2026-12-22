@@ -69,8 +69,8 @@ struct WelcomeSheet: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            if let mark = NSImage(named: "Mark") {
-                Image(nsImage: mark).resizable().scaledToFit().frame(width: 72, height: 72).accessibilityHidden(true)
+            if let logo = NSImage(named: "Logo") {
+                Image(nsImage: logo).resizable().scaledToFit().frame(width: 104, height: 104).accessibilityHidden(true)
             }
             VStack(spacing: 4) {
                 Text("Welcome to Shekel").font(.title.weight(.semibold))

@@ -18,7 +18,7 @@ cp .build/release/Shekel "$CONTENTS/MacOS/Shekel"
 strip -S -x "$CONTENTS/MacOS/Shekel"
 cp Vendor/bin/* "$CONTENTS/Resources/encoders/"
 cp Vendor/licenses/* LICENSE "$CONTENTS/Resources/licenses/"
-cp Assets/mark.png "$CONTENTS/Resources/Mark.png"
+cp Assets/icon.png "$CONTENTS/Resources/Logo.png"
 swift scripts/make-icon.swift Assets/mark.png .build/Shekel.iconset
 iconutil -c icns .build/Shekel.iconset -o "$CONTENTS/Resources/AppIcon.icns"
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.1] - 2026-12-22
+
+- The logo with margins, on the start and welcome screens and in the README.
+
 ## [1.0.0] - 2026-12-22
 
 - Where the files go is asked once, on the first launch, and changed in the sidebar.

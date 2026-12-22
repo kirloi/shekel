@@ -1,8 +1,16 @@
-<img src="Assets/mark.png" width="120" alt="">
+<p align="center">
+  <img src="Assets/icon.png" width="180" alt="Shekel logo">
+</p>
 
-# Shekel
+<h1 align="center">Shekel</h1>
 
-**Compacting suite.** A native macOS app that makes images, PDFs and videos
+<p align="center">
+  <strong>Compacting suite</strong><br>
+  Smaller images, PDFs and videos, on your Mac.<br>
+  <a href="https://github.com/kirloi/shekel/releases/latest">Download</a>
+</p>
+
+A native macOS app that makes images, PDFs and videos
 smaller, with a before/after view so you can judge the result before saving it.
 
 Drop files or folders in. Everything runs on your Mac. TinyPNG is there too, if
