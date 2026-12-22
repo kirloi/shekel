@@ -7,12 +7,15 @@ cd "$(dirname "$0")/.."
 VERSION="$(cat VERSION)"
 # New on every build: Finder and the Dock keep the old icon for a build they know.
 BUILD="$(date +%Y%m%d.%H%M%S)"
-APP="dist/Shekel.app" CONTENTS="dist/Shekel.app/Contents"
+# Built apart and swapped in at the end, so a running Shekel is never changed under its feet.
+APP=".build/stage/$BUILD/Shekel.app" CONTENTS=".build/stage/$BUILD/Shekel.app/Contents"
 [ -x Vendor/bin/shekel-pdf ] || { echo "Run scripts/build-encoders.sh first." >&2; exit 1; }
 
 swift build -c release --product Shekel
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources/encoders" "$CONTENTS/Resources/licenses"
 cp .build/release/Shekel "$CONTENTS/MacOS/Shekel"
+# Debug entries hold the paths of the machine it was built on, user name included.
+strip -S -x "$CONTENTS/MacOS/Shekel"
 cp Vendor/bin/* "$CONTENTS/Resources/encoders/"
 cp Vendor/licenses/* LICENSE "$CONTENTS/Resources/licenses/"
 cp Assets/mark.png "$CONTENTS/Resources/Mark.png"
@@ -49,11 +52,20 @@ cat > "$CONTENTS/Info.plist" <<PLIST
 PLIST
 
 IDENTITY="${SIGN_IDENTITY:--}"
-OPTIONS=(--force --sign "$IDENTITY")
-[ "$IDENTITY" = "-" ] || OPTIONS+=(--options runtime --timestamp)
+# The hardened runtime stops other programs from loading code into Shekel to read its key.
+OPTIONS=(--force --options runtime --sign "$IDENTITY")
+[ "$IDENTITY" = "-" ] || OPTIONS+=(--timestamp)
 codesign "${OPTIONS[@]}" "$CONTENTS/Resources/encoders/"*
 codesign "${OPTIONS[@]}" "$APP"
 codesign --verify --deep --strict "$APP"
+if grep -rlaE "/Users/[A-Za-z0-9._-]+/" "$APP"; then
+  echo "These files carry personal paths (above)" >&2; exit 1
+fi
+
+mkdir -p dist
+[ ! -e dist/Shekel.app ] || mv dist/Shekel.app ".build/stage/$BUILD/previous.app"
+mv "$APP" dist/Shekel.app
+APP="dist/Shekel.app"
 touch "$APP"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
 echo "Built $APP $VERSION"

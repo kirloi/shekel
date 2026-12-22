@@ -84,7 +84,7 @@ public struct Recipe: Codable, Equatable, Sendable {
         case .pdf:
             return "\(base)/\(pdfDPI)"
         case .video:
-            return "\(base)/\(videoCodec.rawValue)/\(videoMaxShortSide ?? 0)/\(removeAudio)"
+            return "\(base)/\(videoCodec.rawValue)/\(videoMaxShortSide ?? 0)/\(removeAudio)/\(keepMetadata)"
         }
     }
 }

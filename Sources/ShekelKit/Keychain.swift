@@ -25,6 +25,9 @@ public enum Keychain {
         if value.isEmpty { return removed == errSecSuccess || removed == errSecItemNotFound }
         var item = query
         item[kSecValueData] = Data(value.utf8)
+        // Never leaves this Mac, by iCloud or in a backup restored elsewhere.
+        item[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        item[kSecAttrSynchronizable] = false
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 }

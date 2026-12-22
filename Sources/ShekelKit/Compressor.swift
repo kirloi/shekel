@@ -7,7 +7,13 @@ public enum Compressor {
         _ input: URL, kind: MediaKind, recipe: Recipe, tinyPNG: TinyPNG?, work: URL,
         progress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws -> Outcome {
-        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        // Each job has its own folder, removed at the end with every in-between copy
+        // of the file, whether the job worked or not. Only the result moves out.
+        let results = work
+        let work = results.appending(path: "job-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(
+            at: work, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: work) }
         let result: URL
         var mustKeep = false
         switch kind {
@@ -16,8 +22,10 @@ public enum Compressor {
             let engine = ImageEngine(work: work)
             if recipe.imageEngine == .tinyPNG {
                 guard let tinyPNG else { throw TinyPNGError.noKey }
-                let upload = try engine.tinyPNGUpload(image, recipe: recipe)
-                let format = recipe.imageFormat ?? upload.format
+                let upload = try await engine.tinyPNGUpload(image, recipe: recipe)
+                // The original's own format, even when the upload had to be another one.
+                let own = image.format == .heic ? nil : image.format
+                let format = recipe.imageFormat ?? own ?? upload.format
                 let data = try await tinyPNG.compress(Data(contentsOf: upload.file), from: upload.format, to: format)
                 result = work.appending(path: "\(UUID().uuidString).\(format.fileExtension)")
                 try data.write(to: result)
@@ -39,8 +47,11 @@ public enum Compressor {
 
         let before = input.fileBytes, after = result.fileBytes
         guard after > 0 else { throw ShekelError.unreadable }
-        if after < before { return Outcome(url: result, bytes: after, changed: true, note: nil) }
-        if mustKeep { return Outcome(url: result, bytes: after, changed: true, note: "Larger than the original") }
+        if after < before || mustKeep, result != input {
+            let kept = results.appending(path: result.lastPathComponent)
+            try FileManager.default.moveItem(at: result, to: kept)
+            return Outcome(url: kept, bytes: after, changed: true, note: after < before ? nil : "Larger than the original")
+        }
         return Outcome(url: input, bytes: before, changed: false, note: "Already as small as it gets")
     }
 

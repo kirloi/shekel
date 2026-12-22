@@ -85,12 +85,15 @@ struct ChoiceGrid<Value: Hashable>: View {
     let label: String
     let choices: [Choice<Value>]
     var columns = 3
+    /// Tall tiles with the caption in view, for the welcome screen. In the sidebar
+    /// a tile is one line and the caption is its tooltip.
+    var large = false
     @Binding var selection: Value
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columns), spacing: 6) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: columns), spacing: 5) {
             ForEach(choices) { choice in
-                Tile(choice: choice, isSelected: choice.value == selection) { selection = choice.value }
+                Tile(choice: choice, isSelected: choice.value == selection, large: large) { selection = choice.value }
             }
         }
         .accessibilityElement(children: .contain)
@@ -100,33 +103,38 @@ struct ChoiceGrid<Value: Hashable>: View {
     private struct Tile: View {
         let choice: Choice<Value>
         let isSelected: Bool
+        let large: Bool
         let action: () -> Void
         @State private var hovers = false
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
             Button(action: action) {
-                VStack(spacing: 3) {
+                let layout = large ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 5))
+                layout {
                     if let symbol = choice.symbol {
-                        Image(systemName: symbol).font(.system(size: 17, weight: .medium)).frame(height: 22)
+                        Image(systemName: symbol).font(.system(size: large ? 17 : 11, weight: .medium))
+                            .frame(height: large ? 22 : nil)
                     }
-                    Text(verbatim: choice.title).font(.callout.weight(isSelected ? .semibold : .regular))
+                    Text(verbatim: choice.title)
+                        .font((large ? Font.callout : .subheadline).weight(isSelected ? .semibold : .regular))
                         .lineLimit(1).minimumScaleFactor(0.85)
-                    if let caption = choice.caption {
+                    if large, let caption = choice.caption {
                         Text(verbatim: caption).font(.caption2).opacity(0.65).lineLimit(1)
                     }
                 }
                 .foregroundStyle(isSelected ? Brand.onInk : Brand.ink)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, choice.symbol == nil && choice.caption == nil ? 7 : 8)
                 .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity, minHeight: large ? 70 : 26)
                 .background(
-                    isSelected ? Brand.ink : hovers ? Brand.tileHover : Brand.tile, in: RoundedRectangle(cornerRadius: 10))
-                .contentShape(RoundedRectangle(cornerRadius: 10))
+                    isSelected ? Brand.ink : hovers ? Brand.tileHover : Brand.tile, in: RoundedRectangle(cornerRadius: large ? 10 : 7))
+                .contentShape(RoundedRectangle(cornerRadius: large ? 10 : 7))
             }
             .buttonStyle(.plain)
             .onHover { hovers = $0 }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isSelected)
+            .help(large ? "" : choice.caption ?? "")
+            .accessibilityHint(choice.caption ?? "")
             .accessibilityAddTraits(isSelected ? .isSelected : [])
         }
     }
@@ -139,18 +147,18 @@ struct SettingsCard<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
-                Text(title).font(.headline)
+                Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
+                Text(title).font(.subheadline.weight(.semibold))
             }
             .foregroundStyle(.tint)
             .accessibilityAddTraits(.isHeader)
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 18))
+        .padding(12)
+        .background(Brand.card, in: RoundedRectangle(cornerRadius: 14))
     }
 }
 
@@ -158,7 +166,7 @@ struct FieldLabel: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).padding(.top, 2)
+        Text(text).font(.caption.weight(.medium)).foregroundStyle(.secondary)
     }
 }
 
@@ -172,7 +180,7 @@ struct QualitySlider: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Smaller").font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Text("\(value)").font(.title2.weight(.bold)).monospacedDigit()
+                Text("\(value)").font(.title3.weight(.semibold)).monospacedDigit()
                 Spacer()
                 Text("Better").font(.caption).foregroundStyle(.secondary)
             }

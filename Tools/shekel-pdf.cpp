@@ -23,9 +23,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <future>
 #include <map>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <jpeglib.h>
@@ -299,29 +301,25 @@ int main(int argc, char* argv[])
                 page.parseContents(&finder);
             }
 
-            for (auto& image: images) {
-                if (masks.count(image.getObjGen())) continue;
-                auto dict = image.getDict();
+            // qpdf isn't thread-safe, so reading and replacing stay here and only the
+            // slow part, encoding, runs in parallel. A batch at a time, because the
+            // decoded pixels of a whole book wouldn't fit in memory.
+            struct Job
+            {
+                Handle image;
                 Pixels pixels;
-                if (!readPixels(image, pixels)) continue;
-
-                // An image not found on a page (a pattern, an annotation) keeps its
-                // size: its printed size is unknown.
-                double factor = 1;
-                auto place = placements.find(image.getObjGen());
-                if (place != placements.end() && place->second.width > 0 && place->second.height > 0) {
-                    factor = std::max(
-                        place->second.width / 72 * dpi / pixels.width,
-                        place->second.height / 72 * dpi / pixels.height);
-                }
-                // Just above the target the resampling blur costs more than it saves.
-                bool resize = factor < 0.85;
-                auto target = [&](int n) { return std::max(1, int(std::lround(n * factor))); };
-                size_t before = image.getRawStreamData()->getSize();
-                bool photo = hasFilter(dict, "/DCTDecode");
-                if (resize) pixels = shrink(pixels, target(pixels.width), target(pixels.height));
-                auto jpeg = encodeJpeg(pixels, quality, !photo);
-                if (jpeg.empty() || jpeg.size() > before * 0.95) continue;
+                double factor;
+                bool resize;
+                size_t before;
+                std::future<std::string> jpeg;
+            };
+            auto finish = [&](Job& job) {
+                auto jpeg = job.jpeg.get();
+                auto& image = job.image;
+                auto& pixels = job.pixels;
+                bool resize = job.resize;
+                auto dict = image.getDict();
+                if (jpeg.empty() || jpeg.size() > job.before * 0.95) return;
 
                 image.replaceStreamData(jpeg, Handle::newName("/DCTDecode"), Handle::newNull());
                 setSize(image, pixels);
@@ -335,10 +333,50 @@ int main(int argc, char* argv[])
                         std::string(alpha.data.begin(), alpha.data.end()), Handle::newNull(), Handle::newNull());
                     setSize(mask, alpha);
                 }
+            };
+
+            size_t limit = std::max(2u, std::thread::hardware_concurrency() / 2);
+            std::vector<std::unique_ptr<Job>> batch;
+            auto flush = [&] {
+                for (auto& job: batch) finish(*job);
+                batch.clear();
+            };
+            for (auto& image: images) {
+                if (masks.count(image.getObjGen())) continue;
+                auto job = std::make_unique<Job>();
+                job->image = image;
+                auto& pixels = job->pixels;
+                if (!readPixels(image, pixels)) continue;
+
+                // An image not found on a page (a pattern, an annotation) keeps its
+                // size: its printed size is unknown.
+                double factor = 1;
+                auto place = placements.find(image.getObjGen());
+                if (place != placements.end() && place->second.width > 0 && place->second.height > 0) {
+                    factor = std::max(
+                        place->second.width / 72 * dpi / pixels.width,
+                        place->second.height / 72 * dpi / pixels.height);
+                }
+                job->factor = factor;
+                // Just above the target the resampling blur costs more than it saves.
+                job->resize = factor < 0.85;
+                job->before = image.getRawStreamData()->getSize();
+                bool photo = hasFilter(image.getDict(), "/DCTDecode");
+                job->jpeg = std::async(std::launch::async, [&job = *job, quality, photo] {
+                    auto target = [&](int n) { return std::max(1, int(std::lround(n * job.factor))); };
+                    auto& p = job.pixels;
+                    if (job.resize) p = shrink(p, target(p.width), target(p.height));
+                    return encodeJpeg(p, quality, !photo);
+                });
+                batch.push_back(std::move(job));
+                if (batch.size() >= limit) flush();
             }
+            flush();
+
         }
 
-        Pl_Flate::setCompressionLevel(9);
+        // Level 9 takes twice as long as 6 for under 1% less.
+        Pl_Flate::setCompressionLevel(lossless ? 9 : 6);
         QPDFWriter writer(pdf, files[1].c_str());
         writer.setObjectStreamMode(qpdf_o_generate);
         writer.setCompressStreams(true);

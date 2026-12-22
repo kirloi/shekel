@@ -120,17 +120,27 @@ final class Store {
         }
     }
 
-    var saveMode: SaveMode { didSet { UserDefaults.standard.set(saveMode.rawValue, forKey: "saveMode") } }
-    var saveFolder: URL? { didSet { UserDefaults.standard.set(saveFolder?.path, forKey: "saveFolder") } }
-    var namePattern: NamePattern { didSet { UserDefaults.standard.set(namePattern.text, forKey: "namePattern") } }
-    /// Ask where the files go each time a new batch starts.
-    var asksFirst: Bool { didSet { UserDefaults.standard.set(asksFirst, forKey: "asksFirst") } }
-    var askingDestination = false
+    var saveMode: SaveMode {
+        didSet {
+            UserDefaults.standard.set(saveMode.rawValue, forKey: "saveMode")
+            destinationChanged()
+        }
+    }
+    var saveFolder: URL? {
+        didSet {
+            UserDefaults.standard.set(saveFolder?.path, forKey: "saveFolder")
+            destinationChanged()
+        }
+    }
+    var namePattern: NamePattern {
+        didSet {
+            UserDefaults.standard.set(namePattern.text, forKey: "namePattern")
+            destinationChanged()
+        }
+    }
+    /// The welcome screen shows once, on the first launch.
+    var showsWelcome: Bool { didSet { UserDefaults.standard.set(!showsWelcome, forKey: "welcomed") } }
     var confirmingReplace = false
-    /// The user picked Replace for this very batch, so Save doesn't ask again.
-    @ObservationIgnored private var replaceAgreed = false
-    /// Shown once the destination question is out of the way.
-    @ObservationIgnored private var laterMessage: String?
     var message: String?
 
     private(set) var hasKey = false
@@ -143,7 +153,8 @@ final class Store {
     @ObservationIgnored private let fileGate = Gate(max(2, ProcessInfo.processInfo.activeProcessorCount / 2))
     @ObservationIgnored private let videoGate = Gate(1)
     @ObservationIgnored private let work = FileManager.default.temporaryDirectory
-        .appending(path: "Shekel-\(UUID().uuidString)")
+        .appending(path: "\(workPrefix)\(ProcessInfo.processInfo.processIdentifier)")
+    private static let workPrefix = "Shekel-work-"
 
     private init() {
         let defaults = UserDefaults.standard
@@ -153,8 +164,8 @@ final class Store {
         saveMode = defaults.string(forKey: "saveMode").flatMap(SaveMode.init) ?? .beside
         saveFolder = defaults.string(forKey: "saveFolder").map { URL(fileURLWithPath: $0) }
         namePattern = defaults.string(forKey: "namePattern").map { NamePattern($0) } ?? .standard
-        asksFirst = defaults.object(forKey: "asksFirst") as? Bool ?? true
-        if recipe.imageEngine == .tinyPNG { loadKey() }
+        Self.removeLeftovers()
+        showsWelcome = !defaults.bool(forKey: "welcomed")
     }
 
     // MARK: List
@@ -167,7 +178,6 @@ final class Store {
     }
 
     func add(_ urls: [URL]) {
-        let startsBatch = items.isEmpty
         var known = Set(items.map(\.url)), skipped = 0
         for url in urls.flatMap(expand) where known.insert(url).inserted {
             guard let kind = MediaKind(url: url) else { skipped += 1; continue }
@@ -178,13 +188,8 @@ final class Store {
         }
         if selection == nil { selection = items.first?.id }
         if skipped > 0 {
-            let text = "\(skipped) \(skipped == 1 ? "file was" : "files were") skipped. "
+            message = "\(skipped) \(skipped == 1 ? "file was" : "files were") skipped. "
                 + "Shekel takes JPEG, PNG, WebP, AVIF, HEIC, TIFF, PDF, MP4 and MOV."
-            if asksFirst, startsBatch, !items.isEmpty { laterMessage = text } else { message = text }
-        }
-        if startsBatch, !items.isEmpty {
-            replaceAgreed = false
-            askingDestination = asksFirst
         }
     }
 
@@ -249,6 +254,7 @@ final class Store {
         if let known = item.results[signature] {
             item.state = .done(known)
         } else if item.kind == .image, recipe.imageEngine == .tinyPNG {
+            loadKey()
             item.state = .awaitingSend
         } else {
             start(item, signature)
@@ -300,7 +306,7 @@ final class Store {
 
     func requestSave() {
         guard !unsaved.isEmpty else { return }
-        if saveMode == .replace, !replaceAgreed { confirmingReplace = true } else { saveAll() }
+        if saveMode == .replace { confirmingReplace = true } else { saveAll() }
     }
 
     func saveAll() {
@@ -324,18 +330,31 @@ final class Store {
         }
     }
 
-    func setDestination(_ mode: SaveMode, folder: URL?, pattern: NamePattern) {
-        saveMode = mode
-        saveFolder = folder
-        namePattern = pattern
-        replaceAgreed = mode == .replace
-        // Saved results can be saved again somewhere else.
-        items.forEach { $0.savedSignature = nil }
+    /// Saved results can be saved again somewhere else.
+    private func destinationChanged() { items.forEach { $0.savedSignature = nil } }
+
+    func chooseSaveFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.prompt = "Choose"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        saveFolder = url
+        saveMode = .folder
     }
 
-    func destinationAnswered() {
-        message = laterMessage
-        laterMessage = nil
+    /// Copies of the user's files left behind by a crash. A folder whose process is
+    /// still running belongs to another open Shekel.
+    private static func removeLeftovers() {
+        let files = FileManager.default, own = ProcessInfo.processInfo.processIdentifier
+        for folder in (try? files.contentsOfDirectory(at: files.temporaryDirectory, includingPropertiesForKeys: nil)) ?? [] {
+            guard folder.lastPathComponent.hasPrefix(workPrefix),
+                  let owner = Int32(folder.lastPathComponent.dropFirst(workPrefix.count)),
+                  owner == own || kill(owner, 0) != 0
+            else { continue }
+            try? files.removeItem(at: folder)
+        }
     }
 
     func removeWorkFolder() { try? FileManager.default.removeItem(at: work) }

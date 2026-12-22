@@ -5,10 +5,15 @@ import Foundation
 enum Toolbox {
     static let directory: URL = {
         if let bundled = Bundle.main.url(forResource: "encoders", withExtension: nil) { return bundled }
+        #if DEBUG
         // `swift run` and the tests have no app bundle: use the build output.
         return URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "Vendor/bin")
+        #else
+        // A release never looks outside its own bundle for something to run.
+        return Bundle.main.bundleURL.appending(path: "Contents/Resources/encoders")
+        #endif
     }()
 
     /// Runs a tool and returns its exit code. Codes outside `accepting` throw.

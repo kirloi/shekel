@@ -42,7 +42,8 @@ struct VideoEngine {
         let isMOV = output.pathExtension.lowercased() == "mov"
         let writer = try AVAssetWriter(outputURL: output, fileType: isMOV ? .mov : .mp4)
         writer.shouldOptimizeForNetworkUse = true
-        writer.metadata = try await asset.load(.metadata)
+        // Phones write the place a video was filmed here.
+        if recipe.keepMetadata { writer.metadata = try await asset.load(.metadata) }
 
         let pixelFormat = hdr
             ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange

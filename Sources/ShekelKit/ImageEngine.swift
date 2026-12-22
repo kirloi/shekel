@@ -189,11 +189,24 @@ struct ImageEngine {
 
     private func losslessJPEG(_ input: ImageInput, keepMetadata: Bool) async throws -> URL {
         let output = file("jpg")
-        // Without its EXIF a rotated photo would show on its side.
-        let copy = keepMetadata || input.orientation != 1 ? "all" : "icc"
+        let copy = keepMetadata ? "all" : "icc"
         try await Toolbox.run(
             "jpegtran", ["-copy", copy, "-optimize", "-progressive", "-outfile", output.path, input.url.path])
-        return output
+        guard !keepMetadata, input.orientation != 1 else { return output }
+
+        // Without it a rotated photo would show on its side, so the orientation goes
+        // back in, alone: the rest of the EXIF can hold the place.
+        let metadata = CGImageMetadataCreateMutable()
+        CGImageMetadataSetValueMatchingImageProperty(
+            metadata, kCGImagePropertyTIFFDictionary, kCGImagePropertyTIFFOrientation, input.orientation as CFNumber)
+        let turned = file("jpg")
+        guard let source = CGImageSourceCreateWithURL(output as CFURL, nil),
+              let destination = CGImageDestinationCreateWithURL(
+                turned as CFURL, ImageFormat.jpeg.type.identifier as CFString, 1, nil),
+              CGImageDestinationCopyImageSource(
+                destination, source, [kCGImageDestinationMetadata: metadata] as CFDictionary, nil)
+        else { throw ShekelError.toolFailed("ImageIO", "the photo’s orientation couldn’t be written") }
+        return turned
     }
 
     /// Adds the original's metadata without encoding the pixels again. macOS can't
@@ -215,18 +228,62 @@ struct ImageEngine {
         return CGImageDestinationCopyImageSource(destination, source, options, nil) ? output : file
     }
 
-    /// What to send to TinyPNG: the file itself when it can take it as is, otherwise
-    /// an upright, resized copy. Resizing here is free; asking TinyPNG costs a credit.
-    func tinyPNGUpload(_ input: ImageInput, recipe: Recipe) throws -> (file: URL, format: ImageFormat) {
+    /// What to send to TinyPNG: never the file itself, but a copy without its metadata,
+    /// because a photo's EXIF can hold where it was taken and with which camera.
+    /// Resizing here is free; asking TinyPNG costs a credit.
+    func tinyPNGUpload(_ input: ImageInput, recipe: Recipe) async throws -> (file: URL, format: ImageFormat) {
         if input.frames > 1, input.format != .heic { throw ShekelError.animated }
-        if let format = input.format, format != .heic, input.orientation == 1,
-           !input.needsResize(recipe.imageMaxSide) {
-            return (input.url, format)
+        if input.orientation == 1, !input.needsResize(recipe.imageMaxSide) {
+            switch input.format {
+            case .jpeg: return (try await losslessJPEG(input, keepMetadata: false), .jpeg)
+            case .png:
+                let output = file("png")
+                try await Toolbox.run("oxipng", ["-o", "0", "--strip", "safe", "--out", output.path, input.url.path])
+                return (output, .png)
+            case .webp:
+                if let clean = WebPMetadata.removed(from: try Data(contentsOf: input.url)) {
+                    let output = file("webp")
+                    try clean.write(to: output)
+                    return (output, .webp)
+                }
+            case .avif, .heic, nil: break
+            }
         }
+        // AVIF can't be cleaned in place, so it goes as new pixels, like any resized,
+        // rotated or unsupported file. For AVIF that costs the conversion credit.
         let raster = try Raster(input.image(maxSide: recipe.imageMaxSide), colorSpace: Raster.sRGB)
-        let format: ImageFormat = raster.hasAlpha || input.format == .png ? .png : .jpeg
+        let format: ImageFormat = raster.hasAlpha || input.format == .png || input.format == .avif ? .png : .jpeg
         let output = file(format.fileExtension)
         try write(raster.cgImage, to: output, format: format, quality: 1)
         return (output, format)
+    }
+}
+
+/// Removes the EXIF and XMP chunks of a WebP file, a plain list of tagged chunks.
+enum WebPMetadata {
+    /// `nil` if the data isn't a well-formed WebP file.
+    static func removed(from data: Data) -> Data? {
+        let bytes = [UInt8](data)
+        func tag(_ at: Int) -> String { String(decoding: bytes[at..<at + 4], as: UTF8.self) }
+        func size(_ at: Int) -> Int { (0..<4).reduce(0) { $0 | Int(bytes[at + $1]) << (8 * $1) } }
+        guard bytes.count > 12, tag(0) == "RIFF", tag(8) == "WEBP" else { return nil }
+
+        var chunks: [UInt8] = [], at = 12
+        while at + 8 <= bytes.count {
+            let end = at + 8 + size(at + 4), padded = min(end + (end - at) % 2, bytes.count)
+            guard end <= bytes.count else { return nil }
+            var chunk = Array(bytes[at..<padded])
+            switch tag(at) {
+            case "EXIF", "XMP ": chunk = []
+            // The header announces them: bit 3 is EXIF, bit 2 is XMP.
+            case "VP8X" where chunk.count > 8: chunk[8] &= ~0b1100
+            default: break
+            }
+            chunks += chunk
+            at = padded
+        }
+        let total = chunks.count + 4
+        let length = (0..<4).map { UInt8(total >> (8 * $0) & 255) }
+        return Data(bytes[0..<4] + length + bytes[8..<12] + chunks)
     }
 }

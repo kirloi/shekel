@@ -46,7 +46,10 @@ struct MainView: View {
                 .help("Light, dark or the same as the Mac")
             }
             ToolbarItem(placement: .primaryAction) {
-                Button("Settings Panel", systemImage: "sidebar.trailing") { showsInspector.toggle() }
+                SettingsLink { Label("Options", systemImage: "gearshape") }.help("Options: appearance and TinyPNG key")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button("Sidebar", systemImage: "sidebar.trailing") { showsInspector.toggle() }
                     .help("Show or hide the compression settings")
             }
         }
@@ -54,9 +57,7 @@ struct MainView: View {
             store.add(urls)
             return true
         } isTargeted: { isTargeted = $0 }
-        .sheet(isPresented: $store.askingDestination, onDismiss: store.destinationAnswered) {
-            DestinationSheet(store: store)
-        }
+        .sheet(isPresented: $store.showsWelcome) { WelcomeSheet(store: store) }
         .alert("Replace the originals?", isPresented: $store.confirmingReplace) {
             Button("Replace \(store.unsaved.count)", role: .destructive) { store.saveAll() }
             Button("Cancel", role: .cancel) {}
@@ -205,13 +206,6 @@ struct SummaryBar: View {
                     .fixedSize()
                     .help("Uploads these images to TinyPNG and uses this month’s free compressions")
             }
-            Button(destination, systemImage: store.saveMode == .replace ? "arrow.triangle.2.circlepath" : "folder") {
-                store.askingDestination = true
-            }
-            .buttonStyle(QuietButtonStyle())
-            .frame(maxWidth: 220)
-            .fixedSize()
-            .help("Replace the originals or make new files, their name and where they go")
             Button(saveTitle, systemImage: "square.and.arrow.down") { store.requestSave() }
                 .buttonStyle(ProminentButtonStyle())
                 .disabled(store.unsaved.isEmpty)
@@ -224,13 +218,5 @@ struct SummaryBar: View {
     private var saveTitle: String {
         let verb = store.saveMode == .replace ? "Replace" : "Save"
         return store.unsaved.isEmpty ? verb : "\(verb) \(store.unsaved.count)"
-    }
-
-    private var destination: String {
-        switch store.saveMode {
-        case .beside: "Next to original"
-        case .folder: store.saveFolder?.lastPathComponent ?? "Next to original"
-        case .replace: "Replacing originals"
-        }
     }
 }

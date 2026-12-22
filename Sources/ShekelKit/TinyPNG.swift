@@ -20,6 +20,14 @@ public enum TinyPNGError: LocalizedError, Equatable {
     }
 }
 
+/// The API never redirects, so a redirect would only take the key or the image elsewhere.
+private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest
+    ) async -> URLRequest? { nil }
+}
+
 /// The TinyPNG API, held to the free monthly allowance.
 ///
 /// Rule: nothing is uploaded unless TinyPNG has just reported a count that leaves
@@ -37,8 +45,16 @@ public actor TinyPNG {
 
     public init(key: String, transport: Transport? = nil) {
         self.key = key
+        // Nothing about a request is written to disk: no cache, cookies or stored
+        // credentials. The shared session keeps all three.
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.tlsMinimumSupportedProtocolVersion = .TLSv12
+        let session = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
         self.transport = transport ?? { request in
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
             return (data, http)
         }

@@ -88,6 +88,10 @@ cp "$SRC/qpdf/LICENSE.txt" "$LICENSES/qpdf.txt"
 cp "$SRC/oxipng/LICENSE" "$LICENSES/oxipng.txt"
 
 for tool in "$BIN"/*; do
+  # The encoders see every file, so none of them may be able to reach a network.
+  if nm -u "$tool" | grep -E '_(socket|connect|sendto|getaddrinfo|gethostbyname|nw_|CFSocket|CFStream|CFHTTP)'; then
+    echo "$tool can open network connections (above)" >&2; exit 1
+  fi
   if otool -L "$tool" | tail -n +2 | grep -vE '^\s*(/usr/lib|/System)' ; then
     echo "$tool links outside macOS (above)" >&2; exit 1
   fi

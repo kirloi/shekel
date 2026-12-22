@@ -187,3 +187,19 @@ import Testing
         #expect(saved.fileBytes == result.fileBytes)
     }
 }
+
+@Suite struct ResizeTests {
+    @Test func neverEnlarges() async throws {
+        let folder = try Samples.folder(), image = folder.appending(path: "in.png"), video = folder.appending(path: "in.mov")
+        Samples.write(Samples.picture(300, 200), .png, to: image)
+        try await Samples.video(at: video)
+        var recipe = Recipe()
+        recipe.imageMaxSide = 3840
+        recipe.videoMaxShortSide = 2160
+        let small = try await Compressor.run(image, kind: .image, recipe: recipe, tinyPNG: nil, work: folder)
+        #expect(try ImageInput(small.url).width == 300)
+        let film = try await Compressor.run(video, kind: .video, recipe: recipe, tinyPNG: nil, work: folder)
+        let track = try #require(try await AVURLAsset(url: film.url).loadTracks(withMediaType: .video).first)
+        #expect(try await track.load(.naturalSize) == CGSize(width: 640, height: 360))
+    }
+}

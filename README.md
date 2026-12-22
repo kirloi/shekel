@@ -23,8 +23,8 @@ you add your own API key.
   and PDF images.
 - Convert, resize, keep or strip metadata, and save your settings as presets.
 - Light and dark, or the same as your Mac.
-- Each batch starts with one question: replace the originals or make new files,
-  under what name and where. Nothing is written until you press Save, and replaced
+- Replace the originals or make new files, under the name and in the place you
+  choose: asked once at the first launch, then in the sidebar. Nothing is written until you press Save, and replaced
   originals go to the Trash.
 
 ## TinyPNG, without a bill
@@ -37,10 +37,27 @@ the 500 free compressions a month:
 - images are sent only when you press Send, one at a time;
 - resizing happens on your Mac, because TinyPNG charges for it.
 
-An image costs 1 compression, or 2 if the format changes.
+An image costs 1 compression, or 2 if the format changes. AVIF files, and resized or
+rotated WebP files, also cost 2, because they are sent as PNG or JPEG.
 
 TinyPNG reports the count per key. If your account has several keys, Shekel can't
 see what the others have used.
+
+## Privacy
+
+Your files, settings and key stay on your Mac. There are no accounts, analytics,
+crash reports or update checks.
+
+- The only server Shekel talks to is `api.tinify.com`, and only if you add a TinyPNG
+  key. Images go there when you press Send, without their metadata (place, date,
+  camera). TinyPNG says it keeps the result for 8 hours.
+- The key is in the macOS Keychain, on this Mac only. It isn't synced to iCloud.
+- Working copies live in a private temporary folder, emptied when you quit, or at
+  the next launch after a crash. Requests are never cached on disk.
+- Compressed images and videos leave out the place, date and camera unless you turn
+  on Keep metadata. PDFs keep their title and author. A file that couldn't be made
+  smaller isn't saved, so it keeps what it had.
+- The bundled encoders can't open network connections; the build fails if one could.
 
 ## Build it
 
