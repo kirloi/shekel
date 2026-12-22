@@ -66,7 +66,7 @@ struct CompareView: View {
     var body: some View {
         VStack(spacing: 0) {
             GeometryReader { geometry in stage(geometry.size) }
-                .background(Color(nsColor: .underPageBackgroundColor))
+                .background(Brand.page)
                 .clipped()
             Divider()
             controls
@@ -97,7 +97,7 @@ struct CompareView: View {
                 if let after {
                     // Same frame as the original even if it was resized, so details line up.
                     picture(after, frame, offset, size)
-                        .background(Color(nsColor: .underPageBackgroundColor))
+                        .background(Brand.page)
                         .mask(alignment: .leading) {
                             Rectangle().frame(width: max(0, size.width - line)).offset(x: line)
                         }
@@ -197,11 +197,14 @@ struct CompareView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            .controlSize(.large)
+            .tint(.gray)
             .fixedSize()
         }
         .font(.callout)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+        .background(Brand.card)
     }
 
     private func pixels(_ before: CGImage, _ after: CGImage?) -> String {

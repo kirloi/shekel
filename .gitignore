@@ -4,3 +4,5 @@ dist/
 .DS_Store
 *.xcuserstate
 .swiftpm/
+# Design source, kept local: it embeds a licensed font.
+*.sketch

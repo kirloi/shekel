@@ -1,8 +1,9 @@
-// Draws the app icon: a silver weight pressed between two bronze plates.
-// usage: swift scripts/make-icon.swift out.iconset
+// Draws the app icon: the mark on a white tile, which shows through its cut-outs.
+// usage: swift scripts/make-icon.swift Assets/mark.png out.iconset
 import AppKit
 
-let folder = URL(fileURLWithPath: CommandLine.arguments[1])
+let mark = NSImage(contentsOfFile: CommandLine.arguments[1])!.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+let folder = URL(fileURLWithPath: CommandLine.arguments[2])
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 let space = CGColorSpace(name: CGColorSpace.sRGB)!
 func color(_ hex: Int) -> CGColor {
@@ -27,11 +28,9 @@ func draw(_ pixels: Int) -> CGImage {
         CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
     }
     // Apple's grid: an 824 pt tile inside 1024.
-    fill(rounded(CGRect(x: 100, y: 100, width: 824, height: 824), 185), 0x3A3F3B, 0x1E2220)
-    fill(rounded(CGRect(x: 262, y: 690, width: 500, height: 64), 32), 0xE0AF6A, 0xB07A34)
-    fill(rounded(CGRect(x: 262, y: 270, width: 500, height: 64), 32), 0xB07A34, 0x85571D)
-    fill(CGPath(ellipseIn: CGRect(x: 292, y: 358, width: 440, height: 308), transform: nil), 0xF4F2EC, 0xB9B8B0)
-    fill(CGPath(ellipseIn: CGRect(x: 340, y: 392, width: 344, height: 240), transform: nil), 0xCFCEC6, 0xE9E7E0)
+    fill(rounded(CGRect(x: 100, y: 100, width: 824, height: 824), 185), 0xFFFFFF, 0xF1EFF5)
+    c.interpolationQuality = .high
+    c.draw(mark, in: CGRect(x: 172, y: 172, width: 680, height: 680))
     return c.makeImage()!
 }
 

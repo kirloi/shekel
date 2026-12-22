@@ -54,6 +54,29 @@ actor Gate {
     }
 }
 
+enum Appearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+    var id: Self { self }
+    var title: String { rawValue.capitalized }
+
+    var symbol: String {
+        switch self {
+        case .system: "circle.lefthalf.filled"
+        case .light: "sun.max"
+        case .dark: "moon"
+        }
+    }
+
+    /// `nil` follows the Mac.
+    var nsAppearance: NSAppearance? {
+        switch self {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
 struct Preset: Codable, Identifiable, Equatable {
     var name: String
     var recipe: Recipe
@@ -90,9 +113,24 @@ final class Store {
     var recipe: Recipe { didSet { if recipe != oldValue { recipeChanged() } } }
     var presets: [Preset] { didSet { save(presets, "presets") } }
 
+    var appearance: Appearance {
+        didSet {
+            UserDefaults.standard.set(appearance.rawValue, forKey: "appearance")
+            applyAppearance()
+        }
+    }
+
     var saveMode: SaveMode { didSet { UserDefaults.standard.set(saveMode.rawValue, forKey: "saveMode") } }
     var saveFolder: URL? { didSet { UserDefaults.standard.set(saveFolder?.path, forKey: "saveFolder") } }
+    var namePattern: NamePattern { didSet { UserDefaults.standard.set(namePattern.text, forKey: "namePattern") } }
+    /// Ask where the files go each time a new batch starts.
+    var asksFirst: Bool { didSet { UserDefaults.standard.set(asksFirst, forKey: "asksFirst") } }
+    var askingDestination = false
     var confirmingReplace = false
+    /// The user picked Replace for this very batch, so Save doesn't ask again.
+    @ObservationIgnored private var replaceAgreed = false
+    /// Shown once the destination question is out of the way.
+    @ObservationIgnored private var laterMessage: String?
     var message: String?
 
     private(set) var hasKey = false
@@ -111,8 +149,11 @@ final class Store {
         let defaults = UserDefaults.standard
         recipe = Self.load("recipe") ?? Recipe()
         presets = Self.load("presets") ?? []
+        appearance = defaults.string(forKey: "appearance").flatMap(Appearance.init) ?? .system
         saveMode = defaults.string(forKey: "saveMode").flatMap(SaveMode.init) ?? .beside
         saveFolder = defaults.string(forKey: "saveFolder").map { URL(fileURLWithPath: $0) }
+        namePattern = defaults.string(forKey: "namePattern").map { NamePattern($0) } ?? .standard
+        asksFirst = defaults.object(forKey: "asksFirst") as? Bool ?? true
         if recipe.imageEngine == .tinyPNG { loadKey() }
     }
 
@@ -126,6 +167,7 @@ final class Store {
     }
 
     func add(_ urls: [URL]) {
+        let startsBatch = items.isEmpty
         var known = Set(items.map(\.url)), skipped = 0
         for url in urls.flatMap(expand) where known.insert(url).inserted {
             guard let kind = MediaKind(url: url) else { skipped += 1; continue }
@@ -136,8 +178,13 @@ final class Store {
         }
         if selection == nil { selection = items.first?.id }
         if skipped > 0 {
-            message = "\(skipped) \(skipped == 1 ? "file was" : "files were") skipped. "
+            let text = "\(skipped) \(skipped == 1 ? "file was" : "files were") skipped. "
                 + "Shekel takes JPEG, PNG, WebP, AVIF, HEIC, TIFF, PDF, MP4 and MOV."
+            if asksFirst, startsBatch, !items.isEmpty { laterMessage = text } else { message = text }
+        }
+        if startsBatch, !items.isEmpty {
+            replaceAgreed = false
+            askingDestination = asksFirst
         }
     }
 
@@ -253,7 +300,7 @@ final class Store {
 
     func requestSave() {
         guard !unsaved.isEmpty else { return }
-        if saveMode == .replace { confirmingReplace = true } else { saveAll() }
+        if saveMode == .replace, !replaceAgreed { confirmingReplace = true } else { saveAll() }
     }
 
     func saveAll() {
@@ -261,7 +308,7 @@ final class Store {
         for item in unsaved {
             guard let outcome = item.outcome else { continue }
             do {
-                _ = try Saver.save(outcome.url, original: item.url, mode: saveMode, folder: saveFolder)
+                _ = try Saver.save(outcome.url, original: item.url, mode: saveMode, folder: saveFolder, pattern: namePattern)
                 saved += 1
                 item.savedSignature = item.signature
                 // The original is in the Trash, so there is nothing left to compare with.
@@ -277,16 +324,18 @@ final class Store {
         }
     }
 
-    func chooseSaveFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.prompt = "Choose"
-        if panel.runModal() == .OK, let url = panel.url {
-            saveFolder = url
-            saveMode = .folder
-        }
+    func setDestination(_ mode: SaveMode, folder: URL?, pattern: NamePattern) {
+        saveMode = mode
+        saveFolder = folder
+        namePattern = pattern
+        replaceAgreed = mode == .replace
+        // Saved results can be saved again somewhere else.
+        items.forEach { $0.savedSignature = nil }
+    }
+
+    func destinationAnswered() {
+        message = laterMessage
+        laterMessage = nil
     }
 
     func removeWorkFolder() { try? FileManager.default.removeItem(at: work) }
@@ -326,6 +375,9 @@ final class Store {
     }
 
     // MARK: Preferences
+
+    /// On the app, so alerts, panels and the Settings window follow too.
+    func applyAppearance() { NSApp.appearance = appearance.nsAppearance }
 
     private func save(_ value: some Encodable, _ key: String) {
         UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key)

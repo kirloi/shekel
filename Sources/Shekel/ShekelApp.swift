@@ -9,9 +9,9 @@ struct ShekelApp: App {
             MainView()
                 .environment(Store.shared)
                 .tint(.shekel)
-                .frame(minWidth: 860, minHeight: 520)
+                .frame(minWidth: 1000, minHeight: 520)
         }
-        .defaultSize(width: 1180, height: 740)
+        .defaultSize(width: 1240, height: 820)
         .commands { AppCommands(store: .shared) }
 
         Settings {
@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // `swift run` has no bundle, and without this it would have no Dock icon or menu.
         if Bundle.main.bundleIdentifier == nil { NSApp.setActivationPolicy(.regular) }
+        MainActor.assumeIsolated { Store.shared.applyAppearance() }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -49,6 +50,10 @@ struct AppCommands: Commands {
                 .keyboardShortcut("s")
                 .disabled(store.unsaved.isEmpty)
         }
+        CommandGroup(before: .toolbar) {
+            AppearancePicker(store: store).pickerStyle(.inline)
+            Divider()
+        }
         CommandGroup(after: .pasteboard) {
             Button("Clear List") { store.clear() }
                 .keyboardShortcut(.delete, modifiers: [.command, .shift])
@@ -57,13 +62,19 @@ struct AppCommands: Commands {
     }
 }
 
+struct AppearancePicker: View {
+    @Bindable var store: Store
+
+    var body: some View {
+        Picker("Appearance", selection: $store.appearance) {
+            ForEach(Appearance.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+        }
+    }
+}
+
 extension Color {
-    /// Old bronze, darker on light backgrounds so it keeps its contrast.
-    static let shekel = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.86, green: 0.65, blue: 0.36, alpha: 1)
-            : NSColor(srgbRed: 0.55, green: 0.36, blue: 0.11, alpha: 1)
-    })
+    /// The red for text and symbols, lighter on dark backgrounds for contrast.
+    static let shekel = Brand.adaptive(light: 0xE0281E, dark: 0xFF5147)
 }
 
 extension Int64 {

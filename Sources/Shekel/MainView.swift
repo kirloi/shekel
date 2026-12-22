@@ -28,11 +28,22 @@ struct MainView: View {
             }
         }
         .inspector(isPresented: $showsInspector) {
-            Inspector().inspectorColumnWidth(min: 250, ideal: 270, max: 320)
+            Inspector().inspectorColumnWidth(min: 300, ideal: 320, max: 380)
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Add Files", systemImage: "plus") { store.chooseFiles() }.help("Add files or folders")
+                Button { store.chooseFiles() } label: {
+                    Label("Add Files", systemImage: "plus").labelStyle(.titleAndIcon)
+                }
+                .help("Add files or folders")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    AppearancePicker(store: store).pickerStyle(.inline).labelsHidden()
+                } label: {
+                    Label("Appearance", systemImage: store.appearance.symbol)
+                }
+                .help("Light, dark or the same as the Mac")
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Settings Panel", systemImage: "sidebar.trailing") { showsInspector.toggle() }
@@ -43,6 +54,9 @@ struct MainView: View {
             store.add(urls)
             return true
         } isTargeted: { isTargeted = $0 }
+        .sheet(isPresented: $store.askingDestination, onDismiss: store.destinationAnswered) {
+            DestinationSheet(store: store)
+        }
         .alert("Replace the originals?", isPresented: $store.confirmingReplace) {
             Button("Replace \(store.unsaved.count)", role: .destructive) { store.saveAll() }
             Button("Cancel", role: .cancel) {}
@@ -63,27 +77,29 @@ struct EmptyState: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "arrow.down.right.and.arrow.up.left")
-                .font(.system(size: 40, weight: .light))
-                .foregroundStyle(.tint)
-                .accessibilityHidden(true)
-            Text("Drop images, PDFs and videos here").font(.title2.weight(.semibold))
-            Text("Originals stay as they are. Files stay on this Mac unless you choose TinyPNG.")
+            // Missing only under `swift run`, which has no app bundle.
+            if let mark = NSImage(named: "Mark") {
+                Image(nsImage: mark).resizable().scaledToFit().frame(width: 112, height: 112)
+                    .padding(.bottom, 6)
+                    .accessibilityHidden(true)
+            }
+            Text("Drop images, PDFs and videos here").font(.title.weight(.semibold))
+            Text("Nothing is written until you save. Files stay on this Mac unless you choose TinyPNG.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button("Choose Files…") { store.chooseFiles() }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(ProminentButtonStyle(large: true))
                 .padding(.top, 6)
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            RoundedRectangle(cornerRadius: 14)
-                .strokeBorder(style: StrokeStyle(lineWidth: isTargeted ? 2 : 1, dash: [6, 5]))
-                .foregroundStyle(isTargeted ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator))
+            RoundedRectangle(cornerRadius: 24)
+                .fill(Brand.card)
+                .strokeBorder(Color.shekel, lineWidth: isTargeted ? 3 : 0)
                 .padding(20)
         }
+        .background(Brand.page)
     }
 }
 
@@ -140,7 +156,7 @@ struct FileRow: View {
         switch item.state {
         case .done(let outcome) where outcome.changed: Text("\(item.bytes.fileSize) → \(outcome.bytes.fileSize)")
         case .done(let outcome): Text(outcome.note ?? item.bytes.fileSize)
-        case .failed(let reason): Text(reason).foregroundStyle(.red)
+        case .failed(let reason): Text(reason)
         case .awaitingSend: Text("\(item.bytes.fileSize), not sent")
         case .queued, .working: Text(item.bytes.fileSize)
         }
@@ -152,10 +168,10 @@ struct FileRow: View {
         case .awaitingSend: Image(systemName: "icloud.and.arrow.up").foregroundStyle(.secondary).accessibilityLabel("Not sent")
         case .working(let value?): ProgressView(value: value).progressViewStyle(.circular).controlSize(.small)
         case .working(nil): ProgressView().controlSize(.small)
-        case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red).accessibilityLabel("Failed")
+        case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityLabel("Failed")
         case .done(let outcome) where outcome.changed:
             VStack(alignment: .trailing, spacing: 2) {
-                Text(change(from: item.bytes, to: outcome.bytes)).monospacedDigit().fontWeight(.semibold)
+                Text(change(from: item.bytes, to: outcome.bytes)).monospacedDigit().font(.body.weight(.semibold))
                 if item.isSaved { Text("Saved").font(.caption).foregroundStyle(.secondary) }
             }
         case .done: Image(systemName: "equal").foregroundStyle(.tertiary).accessibilityLabel("No change")
@@ -173,26 +189,48 @@ struct SummaryBar: View {
         let after = done.reduce(Int64(0)) { $0 + ($1.outcome?.bytes ?? 0) }
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(done.isEmpty ? "Nothing compressed yet" : "\(before.fileSize) → \(after.fileSize)")
-                    .monospacedDigit()
+                if !done.isEmpty { Text("\(before.fileSize) → \(after.fileSize)").monospacedDigit() }
                 Text("\(done.count) of \(store.items.count) files").font(.caption).foregroundStyle(.secondary)
+                    .fixedSize()
             }
             if before > 0 {
                 Text(change(from: before, to: after))
-                    .font(.title2.weight(.semibold)).monospacedDigit().foregroundStyle(.tint)
+                    .font(.title.weight(.bold)).monospacedDigit().foregroundStyle(.tint)
             }
             Spacer()
             if store.isBusy { ProgressView().controlSize(.small) }
             if !store.awaitingSend.isEmpty {
-                Button("Send \(store.awaitingSend.count) to TinyPNG") { store.sendToTinyPNG() }
+                Button("Send \(store.awaitingSend.count) to TinyPNG", systemImage: "icloud.and.arrow.up") { store.sendToTinyPNG() }
+                    .buttonStyle(QuietButtonStyle())
+                    .fixedSize()
                     .help("Uploads these images to TinyPNG and uses this month’s free compressions")
             }
-            Button(store.unsaved.isEmpty ? "Save" : "Save \(store.unsaved.count)") { store.requestSave() }
-                .buttonStyle(.borderedProminent)
+            Button(destination, systemImage: store.saveMode == .replace ? "arrow.triangle.2.circlepath" : "folder") {
+                store.askingDestination = true
+            }
+            .buttonStyle(QuietButtonStyle())
+            .frame(maxWidth: 220)
+            .fixedSize()
+            .help("Replace the originals or make new files, their name and where they go")
+            Button(saveTitle, systemImage: "square.and.arrow.down") { store.requestSave() }
+                .buttonStyle(ProminentButtonStyle())
                 .disabled(store.unsaved.isEmpty)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(.bar)
+        .background(Brand.card)
+    }
+
+    private var saveTitle: String {
+        let verb = store.saveMode == .replace ? "Replace" : "Save"
+        return store.unsaved.isEmpty ? verb : "\(verb) \(store.unsaved.count)"
+    }
+
+    private var destination: String {
+        switch store.saveMode {
+        case .beside: "Next to original"
+        case .folder: store.saveFolder?.lastPathComponent ?? "Next to original"
+        case .replace: "Replacing originals"
+        }
     }
 }

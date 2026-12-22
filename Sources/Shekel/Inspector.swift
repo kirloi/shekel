@@ -8,99 +8,48 @@ struct Inspector: View {
 
     var body: some View {
         @Bindable var store = store
-        let usesTinyPNG = store.recipe.imageEngine == .tinyPNG
-        Form {
-            Section {
-                LabeledContent("Preset") {
-                    Menu(currentPreset) {
-                        ForEach(Preset.builtIn + store.presets) { preset in
-                            Button(preset.name) { store.recipe = preset.recipe }
-                        }
-                        Divider()
-                        Button("Save Current Settings…") { presetName = ""; naming = true }
-                        if !store.presets.isEmpty {
-                            Menu("Remove") {
-                                ForEach(store.presets) { preset in
-                                    Button(preset.name) { store.presets.removeAll { $0.id == preset.id } }
-                                }
-                            }
-                        }
+        // In an inspector the scroll view adds the toolbar's height twice, so it takes
+        // the whole column, and the space for the toolbar is set here once.
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: 12) {
+                    presets
+                    quality
+                    images
+                    SettingsCard(title: "PDF", symbol: "doc") {
+                        FieldLabel("Image resolution, dpi")
+                        ChoiceGrid(label: "Image resolution", choices: [
+                            Choice(value: 100, title: "100", caption: "Screen"),
+                            Choice(value: 150, title: "150", caption: "Office"),
+                            Choice(value: 200, title: "200", caption: "Sharp"),
+                            Choice(value: 300, title: "300", caption: "Print"),
+                        ], columns: 4, selection: $store.recipe.pdfDPI)
+                        .disabled(store.recipe.mode == .lossless)
+                        .opacity(store.recipe.mode == .lossless ? 0.4 : 1)
                     }
-                    .fixedSize()
-                }
-                Picker("Quality", selection: $store.recipe.mode) {
-                    Text("Automatic").tag(QualityMode.automatic)
-                    Text("Manual").tag(QualityMode.manual)
-                    Text("Lossless").tag(QualityMode.lossless)
-                }
-                if store.recipe.mode == .manual {
-                    Slider(value: Binding(
-                        get: { Double(store.recipe.quality) }, set: { store.recipe.quality = Int($0) }), in: 10...100
-                    ) { Text("\(store.recipe.quality)").monospacedDigit() }
-                }
-            } footer: {
-                Text(qualityHint).font(.caption).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            Section("Images") {
-                Picker("Compress with", selection: $store.recipe.imageEngine) {
-                    Text("This Mac").tag(Engine.local)
-                    Text("TinyPNG").tag(Engine.tinyPNG)
-                }
-                if usesTinyPNG { TinyPNGUsage() }
-                Picker("Format", selection: $store.recipe.imageFormat) {
-                    Text("Same as original").tag(ImageFormat?.none)
-                    ForEach(ImageFormat.allCases.filter { !usesTinyPNG || $0 != .heic }, id: \.self) {
-                        Text($0.label).tag(ImageFormat?.some($0))
+                    SettingsCard(title: "Video", symbol: "film") {
+                        ChoiceGrid(label: "Codec", choices: [
+                            Choice(value: VideoCodec.hevc, title: "HEVC", caption: "Smaller"),
+                            Choice(value: .h264, title: "H.264", caption: "Plays anywhere"),
+                        ], columns: 2, selection: $store.recipe.videoCodec)
+                        FieldLabel("Size")
+                        ChoiceGrid(label: "Size", choices: [
+                            Choice(value: Int?.none, title: "Original"), Choice(value: 2160, title: "4K"),
+                            Choice(value: 1080, title: "1080p"), Choice(value: 720, title: "720p"),
+                            Choice(value: 480, title: "480p"),
+                        ], selection: $store.recipe.videoMaxShortSide)
+                        switchRow("Remove sound", $store.recipe.removeAudio)
                     }
                 }
-                Picker("Longest side", selection: $store.recipe.imageMaxSide) {
-                    Text("Original").tag(Int?.none)
-                    ForEach([800, 1200, 1600, 2000, 2560, 3840], id: \.self) { Text(verbatim: "\($0) px").tag(Int?.some($0)) }
-                }
-                if !usesTinyPNG {
-                    Toggle("Keep metadata", isOn: $store.recipe.keepMetadata)
-                        .help("Camera, date and location. WebP files always go out without it.")
-                }
+                .padding(12)
+                .padding(.top, geometry.safeAreaInsets.top)
             }
-
-            Section("PDF") {
-                Picker("Images", selection: $store.recipe.pdfDPI) {
-                    Text("Screen, 100 dpi").tag(100)
-                    Text("Office, 150 dpi").tag(150)
-                    Text("Sharp, 200 dpi").tag(200)
-                    Text("Print, 300 dpi").tag(300)
-                }
-                .disabled(store.recipe.mode == .lossless)
-            }
-
-            Section("Video") {
-                Picker("Codec", selection: $store.recipe.videoCodec) {
-                    ForEach(VideoCodec.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                .help("HEVC is smaller. H.264 plays on older devices.")
-                Picker("Size", selection: $store.recipe.videoMaxShortSide) {
-                    Text("Original").tag(Int?.none)
-                    ForEach([2160, 1080, 720, 480], id: \.self) { Text(verbatim: "\($0)p").tag(Int?.some($0)) }
-                }
-                Toggle("Remove sound", isOn: $store.recipe.removeAudio)
-            }
-
-            Section("Save") {
-                Picker("Where", selection: $store.saveMode) {
-                    Text("Next to original").tag(SaveMode.beside)
-                    Text("In a folder").tag(SaveMode.folder)
-                    Text("Replace original").tag(SaveMode.replace)
-                }
-                if store.saveMode == .folder {
-                    LabeledContent(store.saveFolder?.lastPathComponent ?? "Next to original") {
-                        Button("Choose…") { store.chooseSaveFolder() }
-                    }
-                }
+            .ignoresSafeArea(.container, edges: .top)
+            .mask {
+                Rectangle().padding(.top, geometry.safeAreaInsets.top).ignoresSafeArea(.container, edges: .top)
             }
         }
-        .formStyle(.grouped)
+        .background(Brand.page.ignoresSafeArea())
         .onChange(of: store.recipe.imageEngine) { _, engine in
             if engine == .tinyPNG, store.recipe.imageFormat == .heic { store.recipe.imageFormat = nil }
         }
@@ -116,8 +65,96 @@ struct Inspector: View {
         }
     }
 
-    private var currentPreset: String {
-        (Preset.builtIn + store.presets).first { $0.recipe == store.recipe }?.name ?? "Custom"
+    private var presets: some View {
+        SettingsCard(title: "Preset", symbol: "square.stack") {
+            ChoiceGrid(
+                label: "Preset",
+                choices: (Preset.builtIn + store.presets).map {
+                    Choice(value: $0.name, title: $0.name, symbol: Self.symbols[$0.name] ?? "star")
+                },
+                columns: 4,
+                selection: Binding(
+                    get: { currentPreset ?? "" },
+                    set: { name in
+                        if let preset = (Preset.builtIn + store.presets).first(where: { $0.name == name }) {
+                            store.recipe = preset.recipe
+                        }
+                    }))
+            if currentPreset == nil || !store.presets.isEmpty {
+                HStack {
+                    if currentPreset == nil {
+                        Button("Save as Preset…", systemImage: "plus.circle.fill") { presetName = ""; naming = true }
+                    }
+                    Spacer()
+                    if !store.presets.isEmpty {
+                        Menu("Remove") {
+                            ForEach(store.presets) { preset in
+                                Button(preset.name) { store.presets.removeAll { $0.id == preset.id } }
+                            }
+                        }
+                        .fixedSize()
+                    }
+                }
+                .buttonStyle(.borderless)
+                .tint(.shekel)
+            }
+        }
+    }
+
+    private static let symbols = [
+        "Balanced": "scalemass", "Web": "globe", "Email": "envelope", "Lossless": "diamond",
+    ]
+
+    private var quality: some View {
+        @Bindable var store = store
+        return SettingsCard(title: "Quality", symbol: "dial.medium") {
+            ChoiceGrid(label: "Quality", choices: [
+                Choice(value: QualityMode.automatic, title: "Automatic", symbol: "checkmark.seal"),
+                Choice(value: .manual, title: "Manual", symbol: "slider.horizontal.3"),
+                Choice(value: .lossless, title: "Lossless", symbol: "diamond"),
+            ], selection: $store.recipe.mode)
+            if store.recipe.mode == .manual { QualitySlider(value: $store.recipe.quality) }
+            Text(qualityHint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var images: some View {
+        @Bindable var store = store
+        let usesTinyPNG = store.recipe.imageEngine == .tinyPNG
+        return SettingsCard(title: "Images", symbol: "photo") {
+            ChoiceGrid(label: "Compress with", choices: [
+                Choice(value: Engine.local, title: "This Mac", symbol: "desktopcomputer", caption: "Private, no limit"),
+                Choice(value: .tinyPNG, title: "TinyPNG", symbol: "icloud.and.arrow.up", caption: "500 a month"),
+            ], columns: 2, selection: $store.recipe.imageEngine)
+            if usesTinyPNG { TinyPNGUsage() }
+            FieldLabel("Format")
+            ChoiceGrid(
+                label: "Format",
+                choices: [Choice(value: ImageFormat?.none, title: "Same")]
+                    + ImageFormat.allCases.filter { !usesTinyPNG || $0 != .heic }.map { Choice(value: $0, title: $0.label) },
+                selection: $store.recipe.imageFormat)
+            FieldLabel("Longest side, px")
+            ChoiceGrid(
+                label: "Longest side",
+                choices: [Choice(value: Int?.none, title: "Original")]
+                    + [3840, 2560, 2000, 1600, 1200, 800].map { (side: Int) in Choice(value: side, title: "\(side)") },
+                columns: 4, selection: $store.recipe.imageMaxSide)
+            if !usesTinyPNG {
+                switchRow("Keep metadata", $store.recipe.keepMetadata)
+                    .help("Camera, date and location. WebP files always go out without it.")
+            }
+        }
+    }
+
+    private func switchRow(_ title: String, _ value: Binding<Bool>) -> some View {
+        Toggle(isOn: value) { Text(title).frame(maxWidth: .infinity, alignment: .leading) }
+            .toggleStyle(.switch)
+            .tint(.shekel)
+            .padding(.top, 2)
+    }
+
+    private var currentPreset: String? {
+        (Preset.builtIn + store.presets).first { $0.recipe == store.recipe }?.name
     }
 
     private var qualityHint: String {
@@ -134,7 +171,8 @@ struct TinyPNGUsage: View {
 
     var body: some View {
         if !store.hasKey {
-            LabeledContent("No API key") { SettingsLink { Text("Add Key…") } }
+            SettingsLink { Label("Add your API key…", systemImage: "key.fill").frame(maxWidth: .infinity) }
+                .buttonStyle(QuietButtonStyle())
         } else if let used = store.tinyPNGUsed {
             VStack(alignment: .leading, spacing: 4) {
                 ProgressView(value: Double(min(used, TinyPNG.monthlyCap)), total: Double(TinyPNG.monthlyCap))
@@ -153,6 +191,9 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("Appearance") {
+                AppearancePicker(store: store).pickerStyle(.segmented).labelsHidden()
+            }
             Section {
                 SecureField("API key", text: $key, prompt: Text(store.hasKey ? "Saved in the Keychain" : "TinyPNG API key"))
                 HStack {

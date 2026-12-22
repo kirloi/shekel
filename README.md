@@ -1,3 +1,5 @@
+<img src="Assets/mark.png" width="120" alt="">
+
 # Shekel
 
 **Compacting suite.** A native macOS app that makes images, PDFs and videos
@@ -20,8 +22,10 @@ you add your own API key.
 - **Manual** gives you the slider, and **Lossless** keeps every pixel of JPEG, PNG
   and PDF images.
 - Convert, resize, keep or strip metadata, and save your settings as presets.
-- Nothing is written until you press Save. Originals are kept, unless you choose
-  to replace them, and then they go to the Trash.
+- Light and dark, or the same as your Mac.
+- Each batch starts with one question: replace the originals or make new files,
+  under what name and where. Nothing is written until you press Save, and replaced
+  originals go to the Trash.
 
 ## TinyPNG, without a bill
 
@@ -49,7 +53,13 @@ You need an Apple silicon Mac with macOS 14 or later, Xcode, and CMake
 swift test
 ```
 
-`Package.swift` opens in Xcode. There are no signed downloads yet.
+`Package.swift` opens in Xcode. 
+## Download
+
+The [releases](https://github.com/kirloi/shekel/releases) carry a ready-made app for
+Apple silicon. It isn't signed with an Apple developer certificate, so macOS blocks
+it the first time: open it once, then go to System Settings, Privacy & Security, and
+press Open Anyway.
 
 ## How it is put together
 

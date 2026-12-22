@@ -162,6 +162,21 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: original.path))
     }
 
+    @Test func patternNamesNewFiles() throws {
+        #expect(NamePattern("web-{name}").name(for: "photo") == "web-photo")
+        #expect(NamePattern("Holiday").name(for: "photo") == "Holiday")
+        #expect(NamePattern("../../{name}").name(for: "photo") == "photo")
+        #expect(NamePattern("  ").name(for: "photo") == "photo")
+
+        let folder = try Samples.folder(), original = folder.appending(path: "photo.jpg")
+        Samples.write(Samples.picture(40, 40), .jpeg, to: original)
+        let names = try (0..<2).map { _ in
+            try Saver.save(original, original: original, mode: .folder, folder: folder, pattern: NamePattern("Holiday"))
+                .lastPathComponent
+        }
+        #expect(names == ["Holiday.jpg", "Holiday 2.jpg"])
+    }
+
     @Test func replaceTakesTheOriginalsName() throws {
         let folder = try Samples.folder(), original = folder.appending(path: "shekel-test-\(UUID().uuidString).jpg")
         let result = folder.appending(path: "r.jpg")

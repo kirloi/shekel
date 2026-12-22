@@ -1,18 +1,40 @@
 import Foundation
 
 public enum SaveMode: String, CaseIterable, Sendable {
-    /// Next to the original, as “name-compact.ext”.
+    /// Next to the original, under a new name.
     case beside
-    /// In a chosen folder, under the original name.
+    /// In a chosen folder, under a new name.
     case folder
     /// In place of the original, which goes to the Trash.
     case replace
 }
 
+/// The name of a new file. “{name}” stands for the original's name, so one
+/// pattern works for a whole batch; without it every file gets the same name
+/// and `Saver` numbers them.
+public struct NamePattern: Equatable, Sendable {
+    public static let token = "{name}"
+    public static let standard = NamePattern("{name}-compact")
+    public var text: String
+
+    public init(_ text: String) { self.text = text }
+
+    public func name(for original: String) -> String {
+        // A slash or colon would point to another folder, a leading dot hides the file.
+        let safe = text.components(separatedBy: CharacterSet(charactersIn: "/:").union(.controlCharacters)).joined()
+        let name = safe.replacingOccurrences(of: Self.token, with: original)
+            .trimmingCharacters(in: .whitespaces)
+        let visible = String(name.drop { $0 == "." })
+        return visible.isEmpty ? original : visible
+    }
+}
+
 public enum Saver {
     /// Copies a result to its destination and returns where it went. Never overwrites
     /// a file, and never removes an original except by moving it to the Trash.
-    public static func save(_ result: URL, original: URL, mode: SaveMode, folder: URL?) throws -> URL {
+    public static func save(
+        _ result: URL, original: URL, mode: SaveMode, folder: URL?, pattern: NamePattern = .standard
+    ) throws -> URL {
         let files = FileManager.default
         let name = original.deletingPathExtension().lastPathComponent
         // photo.jpeg stays .jpeg when the format hasn't changed.
@@ -25,7 +47,7 @@ public enum Saver {
         switch mode {
         case .beside, .folder:
             let directory = mode == .folder ? folder ?? home : home
-            let target = free(mode == .beside ? "\(name)-compact" : name, ext, in: directory)
+            let target = free(pattern.name(for: name), ext, in: directory)
             try files.copyItem(at: result, to: target)
             return target
         case .replace:
