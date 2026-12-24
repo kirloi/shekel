@@ -1,7 +1,9 @@
 # Changelog
 
-## [Unreleased]
+## [1.4.0] - 2026-12-24
 
+- Settings has the same cards and buttons as the rest of the app.
+- Check for new versions from Settings, not only from the menu, with the answer beside the button.
 - The download is a disk image, with what to do the first time written in it.
 
 ## [1.3.0] - 2026-12-22
