@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- The download is a disk image, with what to do the first time written in it.
+
 ## [1.3.0] - 2026-12-22
 
 - The main button now does the work. Adding files compresses only the selected one, to

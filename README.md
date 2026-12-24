@@ -74,8 +74,8 @@ bill. Images go to TinyPNG only when you press Send.
 
 ## Get started
 
-1. [Download the latest version](https://github.com/kirloi/shekel/releases/latest) and
-   move Shekel to your Applications folder.
+1. [Download the latest version](https://github.com/kirloi/shekel/releases/latest),
+   open it, and drag Shekel to the Applications folder.
 2. Open it. macOS will block it the first time, because the app isn’t signed with an
    Apple developer certificate yet.
 3. Go to System Settings, Privacy & Security, and press **Open Anyway**. You only do

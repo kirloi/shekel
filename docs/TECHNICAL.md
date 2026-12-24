@@ -75,6 +75,14 @@ swift test
 
 `Package.swift` opens in Xcode.
 
+## The disk image
+
+`./scripts/make-dmg.sh` packs `dist/Shekel.app` into `dist/Shekel-<version>.dmg`, with
+nothing but macOS's tools. Its look is in `Assets/dmg`: background, disk icon, and `layout`,
+which is the `.DS_Store` where Finder keeps the window's size and the places of the icons.
+`./scripts/make-dmg-art.sh` makes all three again when the design changes, and takes this
+Mac's disk identifier out of the last one. It is the same design as Taboret's.
+
 ## How it is put together
 
 - `Sources/ShekelKit` is the engine, with no interface. `Compressor.run` takes a
