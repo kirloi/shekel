@@ -123,36 +123,55 @@ final class FolderWatch {
 @MainActor @Observable
 final class Updates {
     static let shared = Updates()
+    static let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
 
     /// Off until the user turns it on: it is the only request Shekel makes by itself.
     var isOn = UserDefaults.standard.bool(forKey: "checksUpdates") {
         didSet {
             UserDefaults.standard.set(isOn, forKey: "checksUpdates")
-            if isOn { check() }
+            if isOn { Task { await check() } }
         }
     }
     /// The newer version to offer.
-    var available: String?
+    private(set) var available: String?
+    /// Offers it over the main window. In the settings it is in view already.
+    var isOffering = false
+    private(set) var isChecking = false
+    /// What the last check found, when it wasn't a newer version.
+    private(set) var answer: String?
 
     /// Once a day at most.
     func checkIfDue() {
         guard isOn, -(UserDefaults.standard.object(forKey: "lastUpdateCheck") as? Date ?? .distantPast).timeIntervalSinceNow > 86_400
         else { return }
-        check()
-    }
-
-    /// Asked for from the menu, it also answers when there is nothing new.
-    func check(answers: Bool = false) {
         Task {
-            let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-            do {
-                let latest = try await UpdateCheck.latest()
-                UserDefaults.standard.set(Date(), forKey: "lastUpdateCheck")
-                if UpdateCheck.isNewer(latest, than: current) { available = latest }
-                else if answers { Store.shared.message = "Shekel \(current) is the latest version." }
-            } catch {
-                if answers { Store.shared.message = "GitHub didn’t answer. Check your connection and try again." }
-            }
+            await check()
+            isOffering = available != nil
         }
     }
+
+    /// Asked for from the menu: it also answers when there is nothing new.
+    func checkFromMenu() {
+        Task {
+            await check()
+            isOffering = available != nil
+            if !isOffering { Store.shared.message = answer }
+        }
+    }
+
+    func check() async {
+        guard !isChecking else { return }
+        isChecking = true
+        defer { isChecking = false }
+        do {
+            let latest = try await UpdateCheck.latest()
+            UserDefaults.standard.set(Date(), forKey: "lastUpdateCheck")
+            available = UpdateCheck.isNewer(latest, than: Self.current) ? latest : nil
+            answer = "Shekel \(Self.current) is the latest version."
+        } catch {
+            answer = "GitHub didn’t answer. Check your connection and try again."
+        }
+    }
+
+    func download() { NSWorkspace.shared.open(UpdateCheck.page) }
 }

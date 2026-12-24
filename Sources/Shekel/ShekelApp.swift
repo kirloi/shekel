@@ -65,7 +65,7 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
-            Button("Check for Updates…") { Updates.shared.check(answers: true) }
+            Button("Check for Updates…") { Updates.shared.checkFromMenu() }
         }
         CommandGroup(replacing: .newItem) {
             Button("Add Files…") { store.chooseFiles() }.keyboardShortcut("o")

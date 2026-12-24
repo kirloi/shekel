@@ -51,10 +51,8 @@ struct MainView: View {
         } message: {
             Text("The compressed files overwrite them, and that can’t be undone. You can still cancel while they are being compressed.")
         }
-        .alert("Shekel \(updates.available ?? "") is available", isPresented: Binding(
-            get: { updates.available != nil }, set: { if !$0 { updates.available = nil } })
-        ) {
-            Button("Download") { NSWorkspace.shared.open(UpdateCheck.page) }
+        .alert("Shekel \(updates.available ?? "") is available", isPresented: $updates.isOffering) {
+            Button("Download") { updates.download() }
             Button("Later", role: .cancel) {}
         } message: {
             Text("The download page opens in your browser.")

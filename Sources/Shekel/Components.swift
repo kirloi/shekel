@@ -72,6 +72,42 @@ struct QuietButtonStyle: ButtonStyle {
     }
 }
 
+/// A button in the settings: a grey tile, so it never reads as a label. Red when it takes something away.
+struct TileButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration) }
+
+    private struct Face: View {
+        let configuration: Configuration
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var hovers = false
+
+        var body: some View {
+            configuration.label
+                .font(.callout.weight(.medium))
+                .lineLimit(1)
+                .foregroundStyle(configuration.role == .destructive ? Color.shekel : Brand.ink)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 28)
+                .background(configuration.isPressed || hovers ? Brand.tileHover : Brand.tile, in: RoundedRectangle(cornerRadius: 7))
+                .contentShape(Rectangle())
+                .opacity(isEnabled ? 1 : 0.4)
+                .onHover { hovers = $0 && isEnabled }
+        }
+    }
+}
+
+/// A line that is on or off, with its switch at the end.
+struct SwitchRow: View {
+    let title: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) { Text(title).font(.callout).frame(maxWidth: .infinity, alignment: .leading) }
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+    }
+}
+
 struct Choice<Value: Hashable>: Identifiable {
     let value: Value
     let title: String
