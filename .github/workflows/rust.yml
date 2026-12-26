@@ -1,0 +1,38 @@
+name: Windows and Linux
+
+on:
+  push:
+    paths: [rust/**, .github/workflows/rust.yml]
+  pull_request:
+    paths: [rust/**, .github/workflows/rust.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # AVIF and JPEG use hand-written assembly.
+      - name: NASM
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            choco install nasm --no-progress -y
+            echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
+          else
+            sudo apt-get update && sudo apt-get install -y nasm
+          fi
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
