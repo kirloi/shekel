@@ -52,6 +52,33 @@ fn lossless_keeps_every_pixel() {
 }
 
 #[test]
+fn manual_quality_sets_the_size() {
+    let source = file(&picture(300, 200, false), ImageFormat::Png);
+    let input = put(&folder(), "in.png", &source);
+    let before = ImageInput::open(&input).unwrap().raster(None).unwrap();
+    for format in [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::Webp, ImageFormat::Avif] {
+        let result = |quality| {
+            let recipe = Recipe {
+                mode: QualityMode::Manual,
+                quality,
+                image_format: Some(format),
+                ..Default::default()
+            };
+            let outcome = run(&input, &recipe).unwrap();
+            let after = ImageInput::open(&outcome.path).unwrap();
+            assert_eq!(after.format, Some(format));
+            (outcome.bytes, similarity(&before, &after.raster(None).unwrap()))
+        };
+        let (low, high) = (result(20), result(90));
+        assert!(low.0 < high.0 && low.1 < high.1, "{format:?}: {low:?} {high:?}");
+        // The ends of the slider, and past them.
+        for quality in [0, 1, 100, 255] {
+            result(quality);
+        }
+    }
+}
+
+#[test]
 fn rotated_photo_comes_out_upright() {
     let photo = with_exif(file(&picture(600, 400, false), ImageFormat::Jpeg), secret_exif(6));
     let input = put(&folder(), "in.jpg", &photo);

@@ -148,3 +148,23 @@ fn key_is_not_sent_to_another_host() {
         assert!(matches!(error(compress(&client(&server), ImageFormat::Png)), TinyPngError::Server(_)));
     }
 }
+
+#[test]
+fn rejected_key_says_so() {
+    for status in [401, 403] {
+        // Refused when asked for the count: the picture is never sent.
+        let client = TinyPng::with_transport("wrong", move |request| {
+            assert!(request.body.is_some_and(|b| b.is_empty()), "the picture was sent");
+            Ok(Response { status, ..Default::default() })
+        });
+        assert_eq!(client.refresh_usage(), Err(TinyPngError::InvalidKey));
+        assert_eq!(error(compress(&client, ImageFormat::Png)), TinyPngError::InvalidKey);
+        assert_eq!(client.used(), None);
+    }
+    // Refused later, at the upload itself.
+    let client = TinyPng::with_transport("revoked", |request| {
+        let status = if request.body.is_some_and(|b| b.is_empty()) { 400 } else { 401 };
+        Ok(Response { status, count: Some(3), ..Default::default() })
+    });
+    assert_eq!(error(compress(&client, ImageFormat::Png)), TinyPngError::InvalidKey);
+}
