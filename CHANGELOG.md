@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0] - 2026-12-26
+
+- Shekel for Windows and Linux, a first version: JPEG, PNG, WebP, AVIF, TIFF, BMP and SVG,
+  with the same comparison, presets and TinyPNG as on the Mac.
+- GIF, HEIC, PDF, video, the watched folder and the right-click menu are only on the Mac for now.
+- Nothing changes on the Mac in this version.
+
 ## [1.4.0] - 2026-12-24
 
 - Settings has the same cards and buttons as the rest of the app.

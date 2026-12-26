@@ -4310,7 +4310,7 @@ dependencies = [
 
 [[package]]
 name = "shekel"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "image",
  "keyring",
@@ -4328,7 +4328,7 @@ dependencies = [
 
 [[package]]
 name = "shekel-kit"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "avif-decode",
  "base64 0.22.1",
