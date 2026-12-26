@@ -16,7 +16,12 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # Without the cache, Windows takes more than half an hour.
+    timeout-minutes: 60
+    env:
+      # Nobody debugs these builds. Without this they take longer and fill the cache.
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_INCREMENTAL: 0
     defaults:
       run:
         shell: bash
@@ -35,6 +40,14 @@ jobs:
               libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
           fi
       - run: rustup update stable --no-self-update && rustup default stable
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            rust/target
+          key: rust-${{ matrix.os }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: rust-${{ matrix.os }}-
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
