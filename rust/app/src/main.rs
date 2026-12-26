@@ -10,7 +10,7 @@ mod shelf;
 mod worker;
 
 use tauri::webview::PageLoadEvent;
-use tauri::{Emitter, Manager};
+use tauri::{Emitter, Manager, RunEvent};
 
 fn main() {
     if std::env::args().nth(1).as_deref() == Some(worker::FLAG) {
@@ -59,6 +59,11 @@ fn main() {
             commands::save_key,
             commands::key_usage,
         ])
-        .run(tauri::generate_context!())
-        .expect("Shekel couldn't start");
+        .build(tauri::generate_context!())
+        .expect("Shekel couldn't start")
+        .run(|app, event| {
+            if matches!(event, RunEvent::Exit) {
+                tauri::async_runtime::block_on(app.state::<worker::Workers>().close());
+            }
+        });
 }

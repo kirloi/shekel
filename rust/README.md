@@ -41,6 +41,9 @@ cd app && npx @tauri-apps/cli@2 build   # installers, in target/release/bundle
   file can't close the app, the app starts itself again as a worker for each job
   (`shekel --job`, in `app/src/worker.rs`). Cancelling ends the worker, except for a
   TinyPNG upload under way: that one is already paid for, so its result is kept.
+- Compressed copies wait in a private temporary folder, `Shekel-work-<process>`, which is
+  removed when the app closes. After a crash it stays; the Mac app clears it at the next
+  launch.
 - The window knows files by number and can't name a path to read or overwrite.
 - The TinyPNG key is in Windows' Credential Manager, or in the Secret Service on Linux.
 - File names lose the characters Windows refuses, on Linux too, so they work on shared disks.

@@ -7,13 +7,14 @@ use std::io::{BufRead, Cursor, Write};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Mutex;
+use std::time::Duration;
 use std::{collections::HashMap, sync::Arc, thread};
 
 use serde::{Deserialize, Serialize};
 use shekel_kit::tiny_png::TinyPng;
 use shekel_kit::{Cancel, Engine, ImageInput, MediaKind, Recipe};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::sync::{Notify, Semaphore};
+use tokio::sync::{Notify, RwLock, RwLockReadGuard, Semaphore, watch};
 
 pub const FLAG: &str = "--job";
 
@@ -106,6 +107,9 @@ pub struct Workers {
     tiny_png: Semaphore,
     pictures: Semaphore,
     running: Mutex<HashMap<u64, Arc<Notify>>>,
+    closing: watch::Sender<bool>,
+    /// Held by whatever uses the folder, so that closing can wait for it.
+    using_folder: RwLock<()>,
 }
 
 impl Default for Workers {
@@ -117,6 +121,8 @@ impl Default for Workers {
             tiny_png: Semaphore::new(1),
             pictures: Semaphore::new(2),
             running: Mutex::default(),
+            closing: watch::Sender::new(false),
+            using_folder: RwLock::default(),
         }
     }
 }
@@ -136,12 +142,39 @@ impl Workers {
         self.cancelled(job).notify_one();
     }
 
+    pub async fn use_folder(&self) -> RwLockReadGuard<'_, ()> {
+        self.using_folder.read().await
+    }
+
+    /// Stops the work and removes the results that wait to be saved. For when the app
+    /// closes: they are copies of the user's files. Only ever this Shekel's own folder.
+    pub async fn close(&self) {
+        self.closing.send_replace(true);
+        // A file being saved gets the time to finish.
+        let _alone = tokio::time::timeout(Duration::from_secs(5), self.using_folder.write()).await;
+        // Windows can hold a file for a moment after the process that wrote it has ended.
+        for _ in 0..20 {
+            match fs::remove_dir_all(&self.folder) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+                _ => return,
+            }
+        }
+    }
+
     pub async fn compress(
         &self, job: u64, input: PathBuf, kind: MediaKind, recipe: Recipe, key: Option<String>,
         started: impl Fn(),
     ) -> Result<Answer, String> {
+        let _using = self.use_folder().await;
         let cancelled = self.cancelled(job);
-        let answer = self.wait_and_compress(&cancelled, input, kind, recipe, key, started).await;
+        let mut closing = self.closing.subscribe();
+        let answer = tokio::select! {
+            answer = self.wait_and_compress(&cancelled, input, kind, recipe, key, started) => answer,
+            // Dropping the work ends its process.
+            _ = closing.wait_for(|closing| *closing) => Err(CANCELLED.into()),
+        };
         self.running.lock().unwrap_or_else(|e| e.into_inner()).remove(&job);
         answer
     }

@@ -185,9 +185,10 @@ pub struct Saved {
 
 #[tauri::command]
 pub async fn save(
-    shelf: State<'_, Shelf>, original: u64, result: u64, mode: SaveMode, folder: Option<PathBuf>,
-    pattern: String,
+    shelf: State<'_, Shelf>, workers: State<'_, Workers>, original: u64, result: u64, mode: SaveMode,
+    folder: Option<PathBuf>, pattern: String,
 ) -> Answer<Saved> {
+    let _using = workers.use_folder().await;
     let (original, result) = (shelf.get(original)?, shelf.get(result)?);
     let path = spawn_blocking(move || {
         if mode == SaveMode::Replace && original.changed_on_disk() {
