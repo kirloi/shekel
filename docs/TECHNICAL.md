@@ -1,7 +1,8 @@
 # Technical notes
 
 How Shekel works, for anyone who wants the details or the source. The short version is
-in the [README](../README.md).
+in the [README](../README.md). This is the Mac app; the one for Windows and Linux has
+[its own notes](../rust/README.md).
 
 ## Formats and encoders
 
@@ -82,6 +83,15 @@ nothing but macOS's tools. Its look is in `Assets/dmg`: background, disk icon, a
 which is the `.DS_Store` where Finder keeps the window's size and the places of the icons.
 `./scripts/make-dmg-art.sh` makes all three again when the design changes, and takes this
 Mac's disk identifier out of the last one. It is the same design as Taboret's.
+
+## A new version
+
+1. Change `VERSION`, the version in `rust/Cargo.toml`, and `CHANGELOG.md`. Run
+   `cargo check` in `rust`, which updates `Cargo.lock`.
+2. Push the commit to `main` with the tag `v<version>`. GitHub builds the installers for
+   Windows and Linux and leaves them in a draft release.
+3. On a Mac, make the `.dmg` from the same commit, add it to the draft, and publish it.
+   Shekel tells people about the newest published release, so don't publish without the `.dmg`.
 
 ## How it is put together
 
