@@ -24,15 +24,18 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # AVIF and JPEG use hand-written assembly.
-      - name: NASM
+      - name: NASM and libraries
         run: |
           if [ "$RUNNER_OS" = Windows ]; then
             choco install nasm --no-progress -y
             echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
           else
-            sudo apt-get update && sudo apt-get install -y nasm
+            # The rest is what Tauri needs for a window on Linux.
+            sudo apt-get update && sudo apt-get install -y nasm \
+              libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
           fi
       - run: rustup update stable --no-self-update && rustup default stable
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      - run: node --test "app/tests/*.test.js"

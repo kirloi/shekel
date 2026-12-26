@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["shekel-kit"]
+members = ["app", "shekel-kit"]
 
 [workspace.package]
 version = "1.4.0"

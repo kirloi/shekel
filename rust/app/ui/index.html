@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Shekel</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <main id="content">
+    <section id="empty">
+      <div class="drop">
+        <img src="logo.png" alt="" width="144" height="144">
+        <h1>Drop images and drawings here</h1>
+        <p>Nothing is written until you press Compress. Files stay on this computer unless you choose TinyPNG.</p>
+        <button class="prominent large" data-do="add">Choose Files…</button>
+      </div>
+    </section>
+    <nav id="files" aria-label="Files"><ul role="listbox" aria-label="Files" tabindex="0"></ul></nav>
+    <section id="detail">
+      <div id="stage"></div>
+      <div id="controls">
+        <span id="pixels"></span>
+        <div id="zoom"></div>
+      </div>
+      <footer id="bar"></footer>
+    </section>
+  </main>
+  <aside id="side" aria-label="Compression settings"></aside>
+  <header id="toolbar">
+    <button class="tool titled" data-do="add" title="Add files (Ctrl+O)"><svg class="icon" aria-hidden="true"><use href="icons.svg#add"/></svg>Add Files</button>
+    <button class="tool" data-do="addFolder" title="Add a folder" aria-label="Add a folder"><svg class="icon" aria-hidden="true"><use href="icons.svg#addfolder"/></svg></button>
+    <span class="gap"></span>
+    <button class="tool" data-do="theme" id="theme"></button>
+    <button class="tool" data-do="settings" title="Options: appearance, updates and TinyPNG key" aria-label="Options"><svg class="icon" aria-hidden="true"><use href="icons.svg#settings"/></svg></button>
+    <button class="tool" data-do="sidebar" title="Show or hide the compression settings" aria-label="Compression settings" id="toggle"><svg class="icon" aria-hidden="true"><use href="icons.svg#sidebar"/></svg></button>
+  </header>
+  <div id="menu" popover role="menu"></div>
+  <dialog id="welcome"></dialog>
+  <dialog id="settings"></dialog>
+  <dialog id="alert"></dialog>
+</body>
+</html>

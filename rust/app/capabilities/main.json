@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "Events only. Everything else goes through Shekel's own commands.",
+  "windows": ["main"],
+  "permissions": ["core:event:default", "core:webview:default"]
+}
