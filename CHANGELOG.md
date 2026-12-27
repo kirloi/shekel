@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.1] - 2026-12-27
+
+- The Windows installers show Shekel's logo, and the setup file has its icon.
+- On Linux, the .deb tells the software centre Shekel's name, description and publisher.
+- Nothing changes on the Mac in this version.
+
 ## [1.5.0] - 2026-12-26
 
 - Shekel for Windows and Linux, a first version: JPEG, PNG, WebP, AVIF, TIFF, BMP and SVG,
