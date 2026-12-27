@@ -1,14 +1,14 @@
 name: Installers
 
-# A version tag builds the installers and puts them in a draft release. The Mac disk image
-# is made on a Mac and added by hand before publishing: Shekel tells people about the
-# newest published release, so it must have something for every system.
+# A version tag builds the installers and the Mac's disk image, and puts them in a draft
+# release once all of them are made: Shekel tells people about the newest published release,
+# so it must have something for every system.
 # A change to how the installers are made builds them too, and publishes nothing.
 on:
   push:
     branches: ["**"]
     tags: ["v*"]
-    paths: [.github/workflows/release.yml, rust/app/tauri.conf.json]
+    paths: [.github/workflows/release.yml, rust/app/tauri.conf.json, "rust/app/installer/**", scripts/build-app.sh, scripts/build-encoders.sh, scripts/make-dmg.sh]
 
 permissions:
   contents: read
@@ -60,9 +60,35 @@ jobs:
             rust/target/release/bundle/deb/*.deb
             rust/target/release/bundle/appimage/*.AppImage
 
+  mac:
+    # Apple silicon, which builds for Intel too.
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # They come from pinned sources, so they are built again only when their script changes.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        id: encoders
+        with:
+          path: |
+            Vendor/bin
+            Vendor/js
+            Vendor/licenses
+          key: encoders-${{ hashFiles('scripts/build-encoders.sh', 'Tools/shekel-pdf.cpp') }}
+      - if: steps.encoders.outputs.cache-hit != 'true'
+        run: ./scripts/build-encoders.sh
+      - run: swift test
+      - run: ./scripts/build-app.sh
+      - run: ./scripts/make-dmg.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: installers-mac
+          if-no-files-found: error
+          path: dist/*.dmg
+
   draft:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [build, mac]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -88,10 +88,10 @@ Mac's disk identifier out of the last one. It is the same design as Taboret's.
 
 1. Change `VERSION`, the version in `rust/Cargo.toml`, and `CHANGELOG.md`. Run
    `cargo check` in `rust`, which updates `Cargo.lock`.
-2. Push the commit to `main` with the tag `v<version>`. GitHub builds the installers for
-   Windows and Linux and leaves them in a draft release.
-3. On a Mac, make the `.dmg` from the same commit, add it to the draft, and publish it.
-   Shekel tells people about the newest published release, so don't publish without the `.dmg`.
+2. Push the commit to `main` with the tag `v<version>`. GitHub builds the
+   installers for Windows and Linux and the `.dmg`, and leaves them in a draft release.
+3. Look at the draft and publish it. Shekel tells people about the newest published release,
+   so don't publish without a file for every system.
 
 ## How it is put together
 
