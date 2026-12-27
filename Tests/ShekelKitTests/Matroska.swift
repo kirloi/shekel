@@ -6,7 +6,9 @@ extension Samples {
     /// Writes the H.264 track of a film as MKV: a header, one track and one cluster per frame.
     static func matroska(from film: URL, to output: URL) async throws {
         func element(_ id: [UInt8], _ body: Data) -> Data {
-            let length = (0..<8).map { UInt8((UInt64(body.count) | 1 << 56) >> (56 - 8 * $0) & 255) }
+            // In steps: slower machines give up on working out the types of it all at once.
+            let size = UInt64(body.count) | (UInt64(1) << 56)
+            let length: [UInt8] = (0..<8).map { (byte: Int) -> UInt8 in UInt8(truncatingIfNeeded: size >> (56 - 8 * byte)) }
             return Data(id) + Data(length) + body
         }
         func number(_ id: [UInt8], _ value: Int) -> Data {
