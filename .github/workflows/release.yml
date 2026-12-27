@@ -67,7 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # They come from pinned sources, so they are built again only when their script changes.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: encoders
         with:
           path: |
@@ -77,6 +77,15 @@ jobs:
           key: encoders-${{ hashFiles('scripts/build-encoders.sh', 'Tools/shekel-pdf.cpp') }}
       - if: steps.encoders.outputs.cache-hit != 'true'
         run: ./scripts/build-encoders.sh
+      # Saved at once, so that a failure further on doesn't throw them away.
+      - if: steps.encoders.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            Vendor/bin
+            Vendor/js
+            Vendor/licenses
+          key: ${{ steps.encoders.outputs.cache-primary-key }}
       - run: swift test
       - run: ./scripts/build-app.sh
       - run: ./scripts/make-dmg.sh
