@@ -85,7 +85,7 @@ enum Samples {
         CMSampleBufferSetDataBufferFromAudioBufferList(
             sample!, blockBufferAllocator: nil, blockBufferMemoryAllocator: nil, flags: 0,
             bufferList: tone.audioBufferList)
-        while !audio.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }
+        try await wait(for: audio, of: writer)
         audio.append(sample!)
         audio.markAsFinished()
 
@@ -100,10 +100,19 @@ enum Samples {
                 bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
             context.draw(image, in: CGRect(x: frame * 2, y: 0, width: width, height: height))
             CVPixelBufferUnlockBaseAddress(buffer!, [])
-            while !video.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }
+            try await wait(for: video, of: writer)
             adaptor.append(buffer!, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 24))
         }
         video.markAsFinished()
         await writer.finishWriting()
+        if writer.status != .completed { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+    }
+
+    /// A writer that failed never becomes ready again: waiting for that alone would never end.
+    private static func wait(for input: AVAssetWriterInput, of writer: AVAssetWriter) async throws {
+        while !input.isReadyForMoreMediaData {
+            guard writer.status == .writing else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+            try await Task.sleep(for: .milliseconds(2))
+        }
     }
 }

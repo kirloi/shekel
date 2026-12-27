@@ -86,7 +86,10 @@ jobs:
             Vendor/js
             Vendor/licenses
           key: ${{ steps.encoders.outputs.cache-primary-key }}
-      - run: swift test
+      # One at a time: these Macs have few cores, and the videos wait for each other. In a
+      # terminal of its own, so that the log says which test it is at.
+      - run: script -q /dev/null swift test --no-parallel
+        timeout-minutes: 20
       - run: ./scripts/build-app.sh
       - run: ./scripts/make-dmg.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
