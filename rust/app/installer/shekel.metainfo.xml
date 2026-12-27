@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What a Linux software centre shows about the .deb: the name, the words and, through the launcher, the logo. -->
+<component type="desktop-application">
+  <id>io.github.kirloi.shekel</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Shekel</name>
+  <summary>Shrinks images and drawings</summary>
+  <developer id="io.github.kirloi">
+    <name>kirloi</name>
+  </developer>
+  <description>
+    <p>Your files, minus the weight. Shrink photos and drawings on your computer, and see the result before you save it.</p>
+    <p>On Linux this is a first version, for JPEG, PNG, WebP, AVIF, TIFF, BMP and SVG.</p>
+  </description>
+  <launchable type="desktop-id">Shekel.desktop</launchable>
+  <url type="homepage">https://github.com/kirloi/shekel</url>
+  <url type="bugtracker">https://github.com/kirloi/shekel/issues</url>
+  <branding>
+    <color type="primary">#ff002b</color>
+  </branding>
+  <content_rating type="oars-1.1" />
+</component>
