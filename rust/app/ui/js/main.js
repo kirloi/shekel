@@ -33,34 +33,60 @@ const address = (id, what) => convertFileSrc(`${id}/${what}`, 'shekel');
 // New versions. Off until the user turns it on: it is the only request Shekel makes by itself.
 
 const updates = {
-  isOn: localStorage.getItem('checksUpdates') === 'true', isChecking: false, available: null, status: '',
+  isOn: localStorage.getItem('checksUpdates') === 'true', isChecking: false, available: null, canInstall: false, isReady: false, status: '',
   async check() {
     if (this.isChecking) return;
     this.isChecking = true;
     this.status = 'Asking GitHub…';
     update();
-    const { current, latest, is_newer: isNewer } = await invoke('check_updates', { ask: true });
+    const { current, latest, is_newer: isNewer, can_install: canInstall } = await invoke('check_updates', { ask: true });
     this.isChecking = false;
     this.available = isNewer ? latest : null;
+    this.canInstall = canInstall;
     if (latest) localStorage.setItem('lastUpdateCheck', Date.now());
     this.status = isNewer ? `Shekel ${latest} is available.` : latest ? `Shekel ${current} is the latest version.`
       : 'GitHub didn’t answer. Check your connection and try again.';
+    if (this.isOn && this.available && canInstall) await this.download();
     update();
+  },
+  async download() {
+    if (this.isChecking || this.isReady) return;
+    this.isChecking = true;
+    this.status = `Downloading Shekel ${this.available}…`;
+    update();
+    try {
+      await invoke('download_update');
+      this.isReady = true;
+      this.status = `Shekel ${this.available} is ready${this.isOn ? ', and is installed when you quit' : ''}.`;
+    } catch (problem) {
+      this.status = String(problem);
+    }
+    this.isChecking = false;
+    update();
+  },
+  async install() {
+    await this.download();
+    if (this.isReady && await ask('Install and restart?', 'Shekel closes and opens again with an empty list. Save the results you want to keep first.', 'Install', 'Not Now')) {
+      invoke('install_update');
+    }
   },
   turn(on) {
     this.isOn = on;
     localStorage.setItem('checksUpdates', on);
+    invoke('update_on_quit', { on });
     if (on) this.check();
   },
   /** Once a day at most. */
   async checkIfDue() {
     if (!this.isOn || Date.now() - Number(localStorage.getItem('lastUpdateCheck')) < 86_400_000) return;
     await this.check();
-    if (this.available && await ask(`Shekel ${this.available} is available`, 'The download page opens in your browser.', 'Download', 'Later')) {
+    // One that can install itself does it quietly, when Shekel is closed.
+    if (this.available && !this.canInstall && await ask(`Shekel ${this.available} is available`, 'The download page opens in your browser.', 'Download', 'Later')) {
       backend.openPage('download');
     }
   },
 };
+invoke('update_on_quit', { on: updates.isOn });
 
 // Dialogs.
 

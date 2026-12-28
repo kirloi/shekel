@@ -7,6 +7,7 @@ mod commands;
 mod key;
 mod pictures;
 mod shelf;
+mod updates;
 mod worker;
 
 use tauri::webview::PageLoadEvent;
@@ -29,6 +30,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .manage(shelf::Shelf::default())
         .manage(worker::Workers::default())
+        .manage(updates::Updates::default())
         .register_asynchronous_uri_scheme_protocol("shekel", |context, request, responder| {
             let app = context.app_handle().clone();
             let path = request.uri().path().to_string();
@@ -53,7 +55,10 @@ fn main() {
             commands::new_name,
             commands::reveal,
             commands::set_theme,
-            commands::check_updates,
+            updates::check_updates,
+            updates::download_update,
+            updates::update_on_quit,
+            updates::install_update,
             commands::open_page,
             commands::has_key,
             commands::save_key,
@@ -64,6 +69,7 @@ fn main() {
         .run(|app, event| {
             if matches!(event, RunEvent::Exit) {
                 tauri::async_runtime::block_on(app.state::<worker::Workers>().close());
+                app.state::<updates::Updates>().finish();
             }
         });
 }

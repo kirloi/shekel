@@ -52,10 +52,10 @@ struct MainView: View {
             Text("The compressed files overwrite them, and that can’t be undone. You can still cancel while they are being compressed.")
         }
         .alert("Shekel \(updates.available ?? "") is available", isPresented: $updates.isOffering) {
-            Button("Download") { updates.download() }
+            if updates.canInstall { Button("Install and Restart") { updates.install() } } else { Button("Download") { updates.download() } }
             Button("Later", role: .cancel) {}
         } message: {
-            Text("The download page opens in your browser.")
+            Text(updates.canInstall ? "Shekel closes and opens again with an empty list. Save the results you want to keep first." : "The download page opens in your browser.")
         }
         .alert("Shekel", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
             Button("OK") {}

@@ -119,7 +119,7 @@ final class FolderWatch {
     }
 }
 
-/// Tells when there is a new version, only if asked to look.
+/// Finds a new version and installs it, only if asked to.
 @MainActor @Observable
 final class Updates {
     static let shared = Updates()
@@ -146,7 +146,8 @@ final class Updates {
         else { return }
         Task {
             await check()
-            isOffering = available != nil
+            // One that can install itself does it quietly, when Shekel quits.
+            isOffering = available != nil && !canInstall
         }
     }
 
@@ -160,13 +161,19 @@ final class Updates {
     }
 
     func check() async {
+        await ask()
+        if isOn, canInstall { await bring() }
+    }
+
+    private func ask() async {
         guard !isChecking else { return }
         isChecking = true
         defer { isChecking = false }
         do {
             let latest = try await UpdateCheck.latest()
             UserDefaults.standard.set(Date(), forKey: "lastUpdateCheck")
-            available = UpdateCheck.isNewer(latest, than: Self.current) ? latest : nil
+            available = UpdateCheck.isNewer(latest.version, than: Self.current) ? latest.version : nil
+            release = latest
             answer = "Shekel \(Self.current) is the latest version."
         } catch {
             answer = "GitHub didn’t answer. Check your connection and try again."
@@ -174,4 +181,53 @@ final class Updates {
     }
 
     func download() { NSWorkspace.shared.open(UpdateCheck.page) }
+
+    /// The new version, checked and waiting for Shekel to quit.
+    private var ready: URL?
+    private var release: UpdateCheck.Release?
+    private var opensAgain = false
+    var isReady: Bool { ready != nil }
+    /// Without it there is only the download page.
+    var canInstall: Bool { available != nil && release?.image != nil && UpdateInstaller.canReplace(Bundle.main.bundleURL) }
+
+    /// What there is to say about a newer version.
+    var news: String? {
+        guard let available else { return nil }
+        if isChecking { return "Downloading Shekel \(available)…" }
+        if let problem { return problem }
+        if isReady { return "Shekel \(available) is ready\(isOn ? ", and is installed when you quit" : "")." }
+        return "Shekel \(available) is available."
+    }
+    private var problem: String?
+    var hasFailed: Bool { problem != nil }
+
+    private func bring() async {
+        guard !isChecking, ready == nil, let release else { return }
+        isChecking = true
+        defer { isChecking = false }
+        do {
+            let image = try await UpdateCheck.download(release)
+            ready = try await UpdateInstaller.prepare(image, replacing: Bundle.main.bundleURL, version: release.version)
+            problem = nil
+        } catch {
+            problem = "The new version couldn’t be installed. Try again, or download it."
+        }
+    }
+
+    func install() {
+        Task {
+            await bring()
+            guard isReady else { return }
+            opensAgain = true
+            NSApp.terminate(nil)
+        }
+    }
+
+    /// The last thing Shekel does.
+    func finish() {
+        guard let ready, isOn || opensAgain else { return }
+        // It opens again either way: if the swap fails, the old one is still there.
+        try? UpdateInstaller.swap(ready, into: Bundle.main.bundleURL)
+        if opensAgain { try? UpdateInstaller.reopen(Bundle.main.bundleURL) }
+    }
 }

@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.6.0] - 2026-12-28
+
+- Shekel can install its new versions. Turn on Keep Shekel up to date in Options: it looks
+  once a day, and a new version goes in when you quit. Install and Restart does it at once.
+  On Windows this is for the `.exe` setup, and on Linux for the `.AppImage`; the others open
+  the download page.
+- The switch that told you about new versions is this one now. If you had it on, new
+  versions are installed too.
+- This version still has to be installed by hand.
+
 ## [1.5.1] - 2026-12-27
 
 - The Windows installers show Shekel's logo, and the setup file has its icon.

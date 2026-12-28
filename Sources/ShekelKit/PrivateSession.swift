@@ -4,13 +4,14 @@ import Foundation
 enum PrivateSession {
     /// Nothing about a request is written to disk: no cache, cookies or stored
     /// credentials. The shared session keeps all three.
-    static func make() -> URLSession {
+    /// Redirects are followed only for a new version of Shekel: nothing of the user's is in that request.
+    static func make(followsRedirects: Bool = false) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         configuration.urlCredentialStorage = nil
         configuration.tlsMinimumSupportedProtocolVersion = .TLSv12
-        return URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
+        return URLSession(configuration: configuration, delegate: followsRedirects ? nil : NoRedirects(), delegateQueue: nil)
     }
 }
 

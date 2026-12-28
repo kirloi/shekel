@@ -220,22 +220,6 @@ pub fn set_theme(window: WebviewWindow, theme: String) -> Answer<()> {
     window.set_theme(theme).map_err(text)
 }
 
-#[derive(Serialize)]
-pub struct Update {
-    current: &'static str,
-    /// `None` when GitHub didn't answer.
-    latest: Option<String>,
-    is_newer: bool,
-}
-
-#[tauri::command]
-pub async fn check_updates(ask: bool) -> Answer<Update> {
-    let current = env!("CARGO_PKG_VERSION");
-    let latest = if ask { spawn_blocking(update_check::latest).await.map_err(text)? } else { None };
-    let is_newer = latest.as_deref().is_some_and(|v| update_check::is_newer(v, current));
-    Ok(Update { current, latest, is_newer })
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Page {

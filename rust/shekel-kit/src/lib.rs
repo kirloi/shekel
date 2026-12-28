@@ -12,6 +12,7 @@ pub mod recipe;
 pub mod saver;
 pub mod tiny_png;
 pub mod update_check;
+pub mod update_install;
 mod vector_engine;
 pub mod watched_folder;
 

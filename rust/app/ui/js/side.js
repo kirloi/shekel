@@ -190,12 +190,13 @@ export function options(store, backend, updates) {
     label: 'Appearance', choices: () => APPEARANCES, get: () => store.appearance, set: (value) => store.set('appearance', value),
   });
 
-  const tells = switchRow('Tell me about new versions', undefined, () => updates.isOn, (on) => updates.turn(on));
+  const tells = switchRow('Keep Shekel up to date', undefined, () => updates.isOn, (on) => updates.turn(on));
   const status = h('span', {});
   const check = h('button', { className: 'tile', onclick: () => updates.check() }, 'Check Now');
   const download = h('button', {
     className: 'tile', title: 'Opens the download page in your browser', onclick: () => backend.openPage('download'),
   }, 'Download…');
+  const install = h('button', { className: 'tile', onclick: () => updates.install() }, 'Install and Restart');
 
   const key = h('input', { type: 'password', autocomplete: 'off', 'aria-label': 'API key', oninput: () => sync() });
   const saveKey = h('button', { className: 'tile', onclick: () => { store.saveKey(key.value); key.value = ''; } }, 'Save Key');
@@ -210,7 +211,9 @@ export function options(store, backend, updates) {
     status.textContent = updates.status;
     check.disabled = updates.isChecking;
     show(check, !updates.available);
-    show(download, updates.available);
+    show(download, updates.available && !updates.canInstall);
+    show(install, updates.available && updates.canInstall);
+    install.disabled = updates.isChecking;
     key.placeholder = store.hasKey ? 'Saved on this computer' : 'API key';
     saveKey.disabled = !key.value.trim();
     show(removeKey, store.hasKey);
@@ -223,8 +226,8 @@ export function options(store, backend, updates) {
 
   const element = h('div', { className: 'stack' },
     card('Appearance', 'system', appearance.element),
-    card('Updates', 'update', tells.element, hint('Asks GitHub once a day. Nothing about you or your files is sent.'),
-      h('div', { className: 'row' }, status, h('span', { className: 'gap' }), check, download)),
+    card('Updates', 'update', tells.element, hint('Asks GitHub once a day, and installs a new version when you quit. Installed from a .msi or a .deb, Shekel only tells you. Nothing about you or your files is sent.'),
+      h('div', { className: 'row' }, status, h('span', { className: 'gap' }), check, download, install)),
     card('TinyPNG', 'key', h('div', { className: 'row' }, key, saveKey, removeKey), used.element, problem,
       hint(`Images are uploaded only when you press Send. Each one uses 1 of the ${MONTHLY_CAP} free compressions a month, `
         + 'or 2 when the format changes. Shekel asks TinyPNG for the count before every upload and never goes past the free ones.'),

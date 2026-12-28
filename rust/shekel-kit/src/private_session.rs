@@ -15,3 +15,14 @@ pub(crate) fn agent() -> ureq::Agent {
         .build()
         .new_agent()
 }
+
+/// For a new version of Shekel. GitHub does send elsewhere for its files, and there is
+/// nothing of the user's in the request.
+pub(crate) fn download_agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .https_only(true)
+        .user_agent("Shekel")
+        .timeout_global(Some(Duration::from_secs(1800)))
+        .build()
+        .new_agent()
+}

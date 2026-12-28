@@ -51,8 +51,8 @@ sent to TinyPNG, and a file that can't get smaller is copied as it is.
 ## Privacy
 
 - Shekel talks to two servers, and to neither unless you ask. `api.github.com` is asked
-  for the latest version number once a day if you turn on update notices, or when you
-  choose Check for Updates. `api.tinify.com` is used only if you add a TinyPNG key. Images go there when you press Send, without their metadata (place, date,
+  for the latest version once a day if you turn on updates, or when you choose Check for
+  Updates, and the new version is downloaded from GitHub too. `api.tinify.com` is used only if you add a TinyPNG key. Images go there when you press Send, without their metadata (place, date,
   camera). TinyPNG says it keeps the result for 8 hours.
 - The key is in the macOS Keychain, on this Mac only. It isn't synced to iCloud.
 - Working copies live in a private temporary folder, emptied when you quit, or at
@@ -92,6 +92,18 @@ Mac's disk identifier out of the last one. It is the same design as Taboret's.
    installers for Windows and Linux and the `.dmg`, and leaves them in a draft release.
 3. Look at the draft and publish it. Shekel tells people about the newest published release,
    so don't publish without a file for every system.
+
+## How it updates itself
+
+With Keep Shekel up to date on, a new version is downloaded at once and put in as Shekel quits.
+Install and Restart does it without the switch. Only files of this repository's releases are
+taken, by the names the installers have now, so those names can't change.
+
+- Mac (`UpdateInstaller.swift`): the app is taken out of the disk image, checked (its
+  identifier, version and signature), and swapped with the one that is open.
+- Windows and Linux (`update_install.rs`): the setup is run without windows, and an AppImage is
+  replaced by the new one. The `.msi` and the `.deb` belong to the system, so there Shekel only
+  shows the download page.
 
 ## How it is put together
 

@@ -36,13 +36,19 @@ private struct UpdateSettings: View {
 
     var body: some View {
         SettingsCard(title: "Updates", symbol: "arrow.down.circle") {
-            SwitchRow(title: "Tell me about new versions", isOn: $updates.isOn)
-            Explanation("Asks GitHub once a day. Nothing about you or your files is sent.")
+            SwitchRow(title: "Keep Shekel up to date", isOn: $updates.isOn)
+            Explanation("Asks GitHub once a day, and installs a new version when you quit. Nothing about you or your files is sent.")
             HStack {
                 Text(status).font(.callout)
                 Spacer()
                 if updates.available != nil {
-                    Button("Download…") { updates.download() }.help("Opens the download page in your browser")
+                    if updates.canInstall {
+                        Button("Install and Restart") { updates.install() }.disabled(updates.isChecking)
+                            .help("Shekel closes and opens again with an empty list")
+                    }
+                    if !updates.canInstall || updates.hasFailed {
+                        Button("Download…") { updates.download() }.help("Opens the download page in your browser")
+                    }
                 } else {
                     Button("Check Now") { Task { await updates.check() } }.disabled(updates.isChecking)
                 }
@@ -51,7 +57,7 @@ private struct UpdateSettings: View {
     }
 
     private var status: String {
-        if let version = updates.available { return "Shekel \(version) is available." }
+        if let news = updates.news { return news }
         return updates.isChecking ? "Asking GitHub…" : updates.answer ?? "You have Shekel \(Updates.current)."
     }
 }

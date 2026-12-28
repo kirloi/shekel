@@ -56,7 +56,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        MainActor.assumeIsolated { Store.shared.removeWorkFolder() }
+        MainActor.assumeIsolated {
+            Store.shared.removeWorkFolder()
+            Updates.shared.finish()
+        }
     }
 }
 
